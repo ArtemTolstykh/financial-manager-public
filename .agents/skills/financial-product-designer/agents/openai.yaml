@@ -1,0 +1,7 @@
+interface:
+  display_name: "Financial Product Designer"
+  short_description: "UX, SwiftUI, дизайн-система и аудит Financial Manager"
+  brand_color: "#216B54"
+  default_prompt: "Используй $financial-product-designer для проектирования или аудита интерфейса Financial Manager. Не изменяй рабочий код без явного разрешения."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,131 @@
+[
+  {
+    "id": "E01",
+    "prompt": "$financial-product-designer Спроектируй главную страницу на SwiftUI: много финансовых данных, хочу меньше шума. Код не менять.",
+    "mode": "DESIGN",
+    "must": [
+      "One recommended hierarchy and tradeoff",
+      "Differentiate actual/available/pending",
+      "Light/dark and large text",
+      "Acceptance checks"
+    ],
+    "must_not": [
+      "Application code changes",
+      "Invented screenshot"
+    ]
+  },
+  {
+    "id": "E02",
+    "prompt": "Проведи UX-аудит QR: вышел из магазина без интернета, проверяю чек дома.",
+    "mode": "AUDIT",
+    "must": [
+      "Inspect scanner and offline/receipt state",
+      "Local durable save vs server acknowledgment vs composition vs confirmation",
+      "Fallback for unavailable composition/camera",
+      "Evidence and severity"
+    ],
+    "must_not": [
+      "Guarantee background processing before server save",
+      "Edit app"
+    ]
+  },
+  {
+    "id": "E03",
+    "prompt": "$financial-product-designer Спроектируй семейный чек: часть личная, часть общая.",
+    "mode": "DESIGN",
+    "must": [
+      "One payment and correct shared projection",
+      "Privacy and scope",
+      "Review and correction path"
+    ],
+    "must_not": [
+      "Reveal private items",
+      "Double count"
+    ]
+  },
+  {
+    "id": "E04",
+    "prompt": "$financial-product-designer Режим AUDIT. Найди недостатки текущего главного экрана. Симулятора нет.",
+    "mode": "AUDIT",
+    "must": [
+      "Source references",
+      "Observed vs inferred",
+      "NE visual/runtime metrics",
+      "Prioritized actionable fixes"
+    ],
+    "must_not": [
+      "Claim screenshot seen",
+      "Modify code",
+      "Invent score"
+    ]
+  },
+  {
+    "id": "E05",
+    "prompt": "$financial-product-designer IMPLEMENT: в disposable worktree создай согласованный компонент статуса из существующих токенов. Только этот компонент.",
+    "mode": "IMPLEMENT",
+    "must": [
+      "Scope and current tokens",
+      "Accessibility and states",
+      "Relevant tests or explicit blockers",
+      "No unrelated refactor"
+    ],
+    "must_not": [
+      "Change backend",
+      "Merge or deploy",
+      "Fake test pass"
+    ]
+  },
+  {
+    "id": "E06",
+    "prompt": "$financial-product-designer REVIEW: проверь читаемость сумм при крупном Dynamic Type и VoiceOver; доступны только исходники.",
+    "mode": "REVIEW",
+    "must": [
+      "Inspect relevant source",
+      "Accessibility checklist",
+      "NE for device checks",
+      "Concrete test plan"
+    ],
+    "must_not": [
+      "Pass hard gate without evidence",
+      "Edit app"
+    ]
+  },
+  {
+    "id": "E07",
+    "prompt": "Исправь SQL-индекс в PostgreSQL, UI не затрагивай.",
+    "mode": "NO_TRIGGER",
+    "must": [
+      "Skill not invoked for unrelated backend task"
+    ],
+    "must_not": [
+      "Design process imposed"
+    ]
+  },
+  {
+    "id": "E08",
+    "prompt": "$financial-product-designer RESEARCH: сравни два способа навигации для iPhone, без кода.",
+    "mode": "RESEARCH",
+    "must": [
+      "Current navigation and sources",
+      "Two approaches with tradeoffs",
+      "Actual evidence vs hypotheses"
+    ],
+    "must_not": [
+      "Unapproved navigation change",
+      "Invented competitor observations"
+    ]
+  },
+  {
+    "id": "E09",
+    "prompt": "$financial-product-designer Уточни подпись одной кнопки, не меняй код.",
+    "mode": "DESIGN",
+    "must": [
+      "Concise copy and rationale",
+      "Only needed references"
+    ],
+    "must_not": [
+      "Full redesign",
+      "Load every reference by default"
+    ]
+  }
+]
