@@ -1,0 +1,23 @@
+{
+  "snapshot_started_at_utc": "2026-12-13T16:59:47+00:00",
+  "backup_seconds": 1.17,
+  "pg_restore_seconds": 1.61,
+  "verified_recovery_seconds": 19.13,
+  "pg_dump_bytes": 112599,
+  "encrypted_bytes": 112815,
+  "restored": {
+    "accounts": 12,
+    "operations": 55,
+    "postings": 110,
+    "unbalanced": 0,
+    "balance_mismatches": 0,
+    "receipt_drafts": 6,
+    "receipts_with_raw_qr": 0,
+    "statement_rows": 9,
+    "receipt_statement_links": 1,
+    "revoked_memberships": 3
+  },
+  "wrong_key_rejected": true,
+  "tampered_archive_rejected": true,
+  "after_backup_write_excluded": true
+}

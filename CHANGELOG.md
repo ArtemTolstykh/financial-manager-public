@@ -1,5 +1,9 @@
 # Changes
 
+## P6-03 — local encrypted backup and recovery
+
+Restored a synthetic PostgreSQL backup encrypted with age into a fresh Compose database. HTTPS verification passed in 19.13 s and confirmed account balances, balanced postings, receipt and bank statement linkage, and family access. A wrong key and damaged ciphertext were rejected. [Restore drill](tests/compose/BACKUP-RESTORE.md)
+
 ## P6-02 — iPhone acceptance package
 
 Built and verified the unsigned Financial Manager 0.1.0 build 1 IPA for arm64 iPhoneOS. The device acceptance steps cover the camera, offline storage, restart and synchronization. [Build](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49119788963) · [Test steps](tests/ios/DEVICE-ACCEPTANCE.md)
