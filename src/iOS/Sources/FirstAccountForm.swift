@@ -3,7 +3,7 @@ import SwiftUI
 struct FirstAccountForm: View {
     let session: MobileSession
     let scope: LedgerScope
-    let saved: () -> Void
+    let saved: (LedgerAccountChoice) -> Void
     let cancel: () -> Void
     @State private var id = UUID()
     @State private var name = ""
@@ -46,9 +46,11 @@ struct FirstAccountForm: View {
                 DatePicker("На дату", selection: $opened, in: ...Date(), displayedComponents: .date)
                 FamilySubmit(title: "Сохранить счёт", enabled: account != nil) {
                     guard let account else { return }
-                    _ = try await session.ledgerRequest(scope, resource: "accounts", body: JSONEncoder().encode(account))
+                    let data = try await session.ledgerRequest(scope, resource: "accounts", body: JSONEncoder().encode(account))
                     guard session.ledgerScope == scope else { return }
-                    saved()
+                    let created = try JSONDecoder().decode(LedgerAccountChoice.self, from: data)
+                    guard created.id == account.id else { throw SessionError.invalidResponse }
+                    saved(created)
                 }
             }
             .navigationTitle("Первый счёт")

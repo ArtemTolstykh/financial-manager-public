@@ -172,8 +172,8 @@ struct FinanceShell: View {
                 }
             case .firstAccount:
                 if let session, let selected = session.ledgerScope {
-                    FirstAccountForm(session: session, scope: selected, saved: {
-                        ledger?.accountsDidChange()
+                    FirstAccountForm(session: session, scope: selected, saved: { account in
+                        ledger?.recordCreatedAccount(account, for: selected)
                         sheet = nil
                     }, cancel: { sheet = nil })
                 }
