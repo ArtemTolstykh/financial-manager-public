@@ -183,10 +183,12 @@ final class OverviewTests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "receipt-local").count, 1)
 
         app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "slow-offline"]
         app.launch()
         XCTAssertTrue(inbox.waitForExistence(timeout: 15))
         inbox.tap()
         XCTAssertTrue(app.staticTexts["receipt-local"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "receipt-local").count, 1)
         app.terminate()
 
         app.launchEnvironment = [:]
