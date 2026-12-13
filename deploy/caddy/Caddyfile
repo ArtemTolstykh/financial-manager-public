@@ -1,0 +1,12 @@
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	default_sni {$HTTPS_HOST:127.0.0.1}
+}
+
+https://{$HTTPS_HOST:127.0.0.1}:{$HTTPS_LISTEN_PORT:443} {
+	bind {$HTTPS_INTERFACE:0.0.0.0}
+	tls internal
+	reverse_proxy {$API_UPSTREAM:api:8080}
+}

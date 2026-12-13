@@ -1,0 +1,48 @@
+name: FinancialManager
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  FinancialManager:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    info:
+      path: build/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.financialmanager.app
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Financial Manager
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Доступ нужен для подключения к локальному тестовому серверу.
+        INFOPLIST_KEY_NSCameraUsageDescription: Камера нужна для чтения QR кассового чека.
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+  FinancialManagerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: FinancialManager
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.financialmanager.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+schemes:
+  FinancialManager:
+    build:
+      targets:
+        FinancialManager: all
+        FinancialManagerUITests: [test]
+    test:
+      targets:
+        - FinancialManagerUITests

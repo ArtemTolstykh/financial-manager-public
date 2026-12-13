@@ -1,0 +1,29 @@
+name: Verify home preferences and personal statistics
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'simulator-*'
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install test dependencies
+        run: |
+          for formula in xcodegen caddy postgresql@16; do
+            brew list --versions "$formula" >/dev/null || brew install "$formula"
+          done
+      - name: Verify the two SwiftUI flows over HTTPS
+        run: bash tests/ios/simulator.sh --home-and-statistics

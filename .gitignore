@@ -1,0 +1,11 @@
+# Private user samples: never commit original financial documents.
+/checks-example/
+/.env
+/.env.*
+!/.env.example
+/build/
+/src/**/bin/
+/src/**/obj/
+/src/iOS/*.xcodeproj/
+/src/iOS/build/
+__pycache__/
