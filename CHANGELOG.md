@@ -1,5 +1,11 @@
 # Changes
 
+## P6-02 — offline expense reconciliation
+
+Added a regression test that links a synthetic QR receipt and a parsed PDF statement row to the expense synced by SwiftUI after an offline restart and a lost acknowledgement. The HTTPS and PostgreSQL checks cover one 12.34 RUB expense, balanced postings, zero reconciliation difference, and isolation from a second account.
+
+The receipt, PDF, and reconciliation checks passed locally against Docker Compose over HTTPS with an HTTP retry of the original expense. [macos-15 Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49105982370)
+
 ## P6-01 — first expense
 
 The expense form opens first account setup when the server confirms the account list is empty. The created account is selected and saved on the device for offline expense entry. Account creation requires a connection. Budget and category selection remain optional.
