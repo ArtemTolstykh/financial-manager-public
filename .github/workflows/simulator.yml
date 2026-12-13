@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +36,32 @@ jobs:
       - name: Run the full Simulator regression and verify ledger state
         if: ${{ inputs.full || startsWith(github.ref, 'refs/tags/simulator-full-') }}
         run: bash tests/ios/simulator.sh
+      - name: Collect named screenshots from synthetic Simulator sessions
+        if: ${{ always() }}
+        run: |
+          python3 - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          root = Path('build/ios-simulator/attachments')
+          output = Path('build/ios-simulator/audit-screens')
+          output.mkdir(parents=True, exist_ok=True)
+          manifest = root / 'manifest.json'
+          if not manifest.exists():
+              raise SystemExit('No exported Simulator attachments')
+          allowed = {'home light', 'add menu light', 'home dark'}
+          for result in json.loads(manifest.read_text()):
+              for attachment in result.get('attachments', []):
+                  name = attachment.get('suggestedHumanReadableName', '').lower()
+                  filename = Path(attachment.get('exportedFileName', '')).name
+                  for title in allowed:
+                      if name.startswith(title) and (root / filename).suffix.lower() == '.png':
+                          shutil.copyfile(root / filename, output / (title.replace(' ', '-') + '.png'))
+          print('Collected:', ', '.join(path.name for path in sorted(output.glob('*.png'))))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: audit-baseline-synthetic-screens
+          path: build/ios-simulator/audit-screens/*.png
+          if-no-files-found: warn
+          retention-days: 7
