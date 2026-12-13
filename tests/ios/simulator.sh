@@ -4,11 +4,14 @@ set -euo pipefail
 test_selection=()
 case "${1:-}" in
   "") ;;
-  --home-and-statistics)
+  --home-and-statistics|--mvp-ui)
     test_selection=(
       -only-testing:FinancialManagerUITests/OverviewTests/testPersonalHomePreferencesSurviveRestartAndAccountSwitch
       -only-testing:FinancialManagerUITests/OverviewTests/testPersonalStatisticsUsesOwnLedger
     )
+    if [ "$1" = --mvp-ui ]; then
+      test_selection+=(-only-testing:FinancialManagerUITests/OverviewTests/testFirstExpenseCreatesAccountAndRetriesOfflineWithoutDuplicate)
+    fi
     ;;
   *) printf 'Unknown Simulator test selection\n' >&2; exit 2 ;;
 esac
@@ -106,6 +109,8 @@ preferences_code=$(issue_invitation simulator-preferences)
 preferences_password=$(openssl rand -hex 16)
 empty_code=$(issue_invitation simulator-first-account)
 empty_password=$(openssl rand -hex 16)
+first_expense_code=$(issue_invitation simulator-first-expense)
+first_expense_password=$(openssl rand -hex 16)
 
 FM_OVERVIEW_CODE="$overview_code" FM_OVERVIEW_PASSWORD="$overview_password" FM_TEST_CA="$ca" \
   FM_INCOME_CODE="$income_code" FM_INCOME_PASSWORD="$income_password" \
@@ -115,6 +120,7 @@ FM_OVERVIEW_CODE="$overview_code" FM_OVERVIEW_PASSWORD="$overview_password" FM_T
   FM_PERSONAL_CODE="$personal_code" FM_PERSONAL_PASSWORD="$personal_password" \
   FM_PREFERENCES_CODE="$preferences_code" FM_PREFERENCES_PASSWORD="$preferences_password" \
   FM_EMPTY_CODE="$empty_code" FM_EMPTY_PASSWORD="$empty_password" \
+  FM_FIRST_EXPENSE_CODE="$first_expense_code" FM_FIRST_EXPENSE_PASSWORD="$first_expense_password" \
   FM_BUDGETS_CODE="$budgets_code" FM_BUDGETS_PASSWORD="$budgets_password" python3 - <<'PY'
 import json
 import os
@@ -177,6 +183,7 @@ def activate(code, password):
 personal = activate("FM_PERSONAL_CODE", "FM_PERSONAL_PASSWORD")
 preferences = activate("FM_PREFERENCES_CODE", "FM_PREFERENCES_PASSWORD")
 activate("FM_EMPTY_CODE", "FM_EMPTY_PASSWORD")
+activate("FM_FIRST_EXPENSE_CODE", "FM_FIRST_EXPENSE_PASSWORD")
 day = datetime.now(timezone(timedelta(hours=3))).date().isoformat()
 for token in [personal, preferences]:
     personal_space = api("spaces", token=token)[0]["id"]
@@ -283,6 +290,7 @@ TEST_RUNNER_FM_OVERVIEW_PASSWORD="$overview_password" TEST_RUNNER_FM_MOBILE_CODE
   TEST_RUNNER_FM_BANK_PASSWORD="$bank_password" \
   TEST_RUNNER_FM_PERSONAL_PASSWORD="$personal_password" TEST_RUNNER_FM_EMPTY_PASSWORD="$empty_password" \
   TEST_RUNNER_FM_PREFERENCES_PASSWORD="$preferences_password" \
+  TEST_RUNNER_FM_FIRST_EXPENSE_PASSWORD="$first_expense_password" \
   TEST_RUNNER_FM_MOBILE_PASSWORD="$mobile_password" TEST_RUNNER_FM_BUDGETS_PASSWORD="$budgets_password" \
   xcodebuild -project src/iOS/FinancialManager.xcodeproj -scheme FinancialManager \
   -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
@@ -290,6 +298,26 @@ TEST_RUNNER_FM_OVERVIEW_PASSWORD="$overview_password" TEST_RUNNER_FM_MOBILE_CODE
   ${test_selection[@]+"${test_selection[@]}"} CODE_SIGN_IDENTITY=- test | tee "$report/xcodebuild.log"
 
 if [ "${1:-}" = --home-and-statistics ]; then
+  exit 0
+fi
+
+first_expense=$(PGPASSWORD="$password" "$pg_bin/psql" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+  --host 127.0.0.1 --port 55432 --username financial_manager --dbname postgres --command "
+    SELECT a.space_id, a.balance_kopecks, count(o.id),
+           count(o.id) FILTER (WHERE o.kind = 'expense' AND o.amount_kopecks = 1234
+                               AND o.budget_id IS NULL AND o.category_id IS NULL)
+    FROM ledger.accounts a JOIN identity.spaces s ON s.id = a.space_id
+    JOIN identity.users u ON u.id = s.owner_id
+    LEFT JOIN ledger.operations o ON o.space_id = a.space_id
+        AND a.id IN (o.debit_account_id, o.credit_account_id)
+    WHERE u.login = 'simulator-first-expense' AND a.name = 'First expense account'
+    GROUP BY a.space_id, a.balance_kopecks")
+test "${first_expense#*|}" = '-1234|1|1'
+expense_space="${first_expense%%|*}"
+grep -Eiq "Request finished .* POST .*/spaces/$expense_space/operations - 201 " "$report/api.log"
+grep -Eiq "Request finished .* POST .*/spaces/$expense_space/operations - 200 " "$report/api.log"
+printf 'PASS: first offline expense retried after lost acknowledgment and persisted once without a budget or category.\n'
+if [ "${1:-}" = --mvp-ui ]; then
   exit 0
 fi
 

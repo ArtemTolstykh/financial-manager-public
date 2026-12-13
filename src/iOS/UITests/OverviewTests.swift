@@ -547,6 +547,78 @@ final class OverviewTests: XCTestCase {
     }
 
     @MainActor
+    func testFirstExpenseCreatesAccountAndRetriesOfflineWithoutDuplicate() throws {
+        let password = try XCTUnwrap(ProcessInfo.processInfo.environment["FM_FIRST_EXPENSE_PASSWORD"])
+        let app = configuredApp()
+        let operations = app.buttons["tab-operations"]
+        let add = app.buttons["tab-add"]
+        let accountName = "First expense account"
+        let picker = app.descendants(matching: .any)["ledger-from-account"].firstMatch
+        let amount = app.textFields["ledger-amount"]
+        let local = app.staticTexts["ledger-status-local"]
+
+        func openExpense() {
+            add.tap()
+            app.descendants(matching: .any)["add-expense"].firstMatch.tap()
+        }
+
+        app.launchEnvironment = ["FM_UI_LOGIN": "simulator-first-expense", "FM_UI_PASSWORD": password]
+        app.launch()
+        if app.buttons["tab-home"].waitForExistence(timeout: 3) { signOut(app) }
+        submit(in: app)
+        guard add.waitForExistence(timeout: 20) else { XCTFail("Add menu unavailable"); return }
+        openExpense()
+        let name = app.textFields["first-account-name"]
+        guard name.waitForExistence(timeout: 20) else { XCTFail("Expense did not open first account form"); return }
+        name.tap()
+        name.typeText(accountName)
+        let saveAccount = app.buttons["Сохранить счёт"]
+        if !saveAccount.isHittable { app.swipeUp() }
+        saveAccount.tap()
+        guard amount.waitForExistence(timeout: 20) else { XCTFail("Expense form did not reopen"); return }
+        XCTAssertTrue(picker.label.contains(accountName) || (picker.value as? String) == accountName)
+
+        app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "offline", "FM_UI_LEDGER_AMOUNT": "12,34"]
+        app.launch()
+        guard add.waitForExistence(timeout: 20) else { XCTFail("No session after offline launch"); return }
+        openExpense()
+        let save = app.buttons["ledger-save"]
+        guard save.waitForExistence(timeout: 15) else { XCTFail("Created account missing from offline cache"); return }
+        XCTAssertTrue(picker.label.contains(accountName) || (picker.value as? String) == accountName)
+        XCTAssertFalse(app.descendants(matching: .any)["ledger-budget-picker"].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["ledger-category-picker"].firstMatch.exists)
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+        operations.tap()
+        XCTAssertTrue(local.waitForExistence(timeout: 15))
+
+        app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "offline"]
+        app.launch()
+        guard operations.waitForExistence(timeout: 20) else { XCTFail("Operations missing after offline restart"); return }
+        operations.tap()
+        XCTAssertTrue(local.waitForExistence(timeout: 15))
+
+        app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "drop-response"]
+        app.launch()
+        guard operations.waitForExistence(timeout: 20) else { XCTFail("Operations missing after reconnect"); return }
+        operations.tap()
+        XCTAssertTrue(app.staticTexts["ledger-sync-delayed"].waitForExistence(timeout: 20))
+        XCTAssertTrue(local.exists)
+
+        app.terminate()
+        app.launchEnvironment = [:]
+        app.launch()
+        guard operations.waitForExistence(timeout: 20) else { XCTFail("Operations missing before retry"); return }
+        operations.tap()
+        XCTAssertTrue(app.staticTexts["ledger-status-server"].waitForExistence(timeout: 25))
+        XCTAssertFalse(local.exists)
+        signOut(app)
+    }
+
+    @MainActor
     func testOfflineOperationSurvivesRestartAndRetriesLostResponse() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["tab-add"].waitForExistence(timeout: 20))

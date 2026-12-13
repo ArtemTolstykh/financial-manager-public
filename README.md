@@ -13,7 +13,7 @@ For local development, copy `.env.example` to `.env` and set a local database pa
 On macOS with Xcode, run the focused iPhone Simulator tests with .NET 10, Python 3, XcodeGen, Caddy and PostgreSQL 16 installed.
 
 ```sh
-bash tests/ios/simulator.sh --home-and-statistics
+bash tests/ios/simulator.sh --mvp-ui
 ```
 
-The GitHub workflow runs these two tests on `macos-15` against an isolated HTTPS API with fixture receipts, an ephemeral database and local accounts.
+The GitHub workflow runs the first offline expense, home preferences and personal statistics tests on `macos-15` against an isolated HTTPS API with fixture receipts, an ephemeral database and local accounts.

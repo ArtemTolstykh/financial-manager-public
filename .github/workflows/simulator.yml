@@ -1,4 +1,4 @@
-name: Verify home preferences and personal statistics
+name: Verify MVP SwiftUI flows
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   simulator:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,5 +25,5 @@ jobs:
           for formula in xcodegen caddy postgresql@16; do
             brew list --versions "$formula" >/dev/null || brew install "$formula"
           done
-      - name: Verify the two SwiftUI flows over HTTPS
-        run: bash tests/ios/simulator.sh --home-and-statistics
+      - name: Verify first offline expense, home preferences and statistics over HTTPS
+        run: bash tests/ios/simulator.sh --mvp-ui

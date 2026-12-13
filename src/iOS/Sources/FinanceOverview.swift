@@ -48,11 +48,7 @@ struct FinanceOverview: View {
                                 hidesAmounts: $preferences.hidesAmounts)
                 }
             }
-            if case .loaded(let overview) = state, overview.accountCount == 0 {
-                quickAction("Сканировать чек", icon: "qrcode.viewfinder", action: scan, wraps: true)
-            } else {
-                quickActions
-            }
+            quickActions
             ForEach(preferences.order.filter { !preferences.hidden.contains($0) }) { widget in
                 widgetView(widget)
             }

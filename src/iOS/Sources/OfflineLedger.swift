@@ -108,6 +108,7 @@ final class OfflineLedger {
     let context: ModelContext?
     private(set) var scope: LedgerScope?
     private(set) var accounts: [LedgerAccountChoice] = []
+    private(set) var hasLoadedAccounts = false
     private(set) var operations: [QueuedLedgerOperation] = []
     private(set) var budgetCatalog: BudgetCatalog?
     private(set) var incomeVersions: [IncomeVersion] = []
@@ -131,6 +132,7 @@ final class OfflineLedger {
     func activate(_ selected: LedgerScope?) {
         scope = selected
         accounts = []
+        hasLoadedAccounts = false
         operations = []
         budgetCatalog = nil
         incomeVersions = []
@@ -232,7 +234,7 @@ final class OfflineLedger {
                 let revision = accountsRevision
                 if loadedAccountsRevision != revision || delivered {
                     loadedAccountsRevision = nil
-                    try await loadAccounts(selected, session: session, context: context)
+                    try await loadAccounts(selected, revision: revision, session: session, context: context)
                     loadedAccountsRevision = revision
                 }
                 if scope == selected { syncDelayed = false }
@@ -246,8 +248,19 @@ final class OfflineLedger {
         }
     }
 
-    func accountsDidChange() {
+    func recordCreatedAccount(_ account: LedgerAccountChoice, for selected: LedgerScope) {
+        guard scope == selected else { return }
         accountsRevision += 1
+        if !accounts.contains(where: { $0.id == account.id }) {
+            accounts.append(account)
+        }
+        guard let context else { return }
+        do {
+            try saveSnapshot(JSONEncoder().encode(AccountList(accounts: accounts)), key: selected.key, context: context)
+        } catch {
+            context.rollback()
+            message = "Счёт создан. Не удалось сохранить его на устройстве."
+        }
     }
 
     private func flush(_ selected: LedgerScope, session: MobileSession, context: ModelContext) async throws -> Bool {
@@ -280,12 +293,14 @@ final class OfflineLedger {
         return delivered
     }
 
-    private func loadAccounts(_ selected: LedgerScope, session: MobileSession, context: ModelContext) async throws {
+    private func loadAccounts(_ selected: LedgerScope, revision: Int, session: MobileSession, context: ModelContext) async throws {
         let payload = try await session.ledgerRequest(selected, resource: "accounts")
         let snapshot = try JSONDecoder().decode(AccountList.self, from: payload)
         try Task.checkCancellation()
+        guard scope == selected, accountsRevision == revision else { return }
         try saveSnapshot(payload, key: selected.key, context: context)
-        if scope == selected { accounts = snapshot.accounts }
+        accounts = snapshot.accounts
+        hasLoadedAccounts = true
     }
 
     private func saveSnapshot(_ payload: Data, key: String, context: ModelContext) throws {

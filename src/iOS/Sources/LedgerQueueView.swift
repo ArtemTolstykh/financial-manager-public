@@ -64,11 +64,26 @@ struct LedgerOperationForm: View {
     @State private var toAccount: UUID?
     @State private var budgetID: UUID?
     @State private var categoryID: UUID?
+    @State private var showsFirstAccount = false
+    @State private var offeredFirstAccount = false
+
+    private var needsFirstAccount: Bool {
+        action == .expense && session != nil && ledger.hasLoadedAccounts && ledger.accounts.isEmpty
+    }
 
     var body: some View {
         Form {
             if ledger.accounts.isEmpty {
-                Text("Список счетов пуст. Подключитесь к сети, чтобы загрузить счета.")
+                if needsFirstAccount {
+                    Button("Создать счёт") { showsFirstAccount = true }
+                        .accessibilityIdentifier("expense-create-first-account")
+                } else if ledger.hasLoadedAccounts {
+                    Text("Список счетов пуст. Создайте счёт на главной.")
+                } else if ledger.syncDelayed {
+                    Text("Подключитесь к сети, чтобы загрузить счета.")
+                } else {
+                    ProgressView("Загружаем счета")
+                }
             } else {
                 if action != .income { accountPicker("Со счёта", selection: $fromAccount) }
                 if action != .expense { accountPicker("На счёт", selection: $toAccount) }
@@ -102,6 +117,22 @@ struct LedgerOperationForm: View {
             }
             if let message = ledger.message { Text(message) }
         }
+        .sheet(isPresented: $showsFirstAccount) {
+            if let session {
+                FirstAccountForm(session: session, scope: scope, saved: { account in
+                    ledger.recordCreatedAccount(account, for: scope)
+                    fromAccount = account.id
+                    bookedOn = Date()
+                    showsFirstAccount = false
+                }, cancel: { showsFirstAccount = false })
+            }
+        }
+        .onChange(of: needsFirstAccount, initial: true) { _, needed in
+            if needed && !offeredFirstAccount {
+                offeredFirstAccount = true
+                showsFirstAccount = true
+            }
+        }
         .task {
             if action == .expense, let session {
                 try? await ledger.refreshBudgetCatalog(scope, session: session)
@@ -127,6 +158,7 @@ struct LedgerOperationForm: View {
                 Text(account.name).tag(Optional(account.id))
             }
         }
+        .accessibilityIdentifier(title == "Со счёта" ? "ledger-from-account" : "ledger-to-account")
     }
 
     private var accountsSelected: Bool {
