@@ -1,5 +1,9 @@
 # Changes
 
+## P6-02 — iPhone acceptance package
+
+Built and verified the unsigned Financial Manager 0.1.0 build 1 IPA for arm64 iPhoneOS. The device acceptance steps cover the camera, offline storage, restart and synchronization. [Build](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49119788963) · [Test steps](tests/ios/DEVICE-ACCEPTANCE.md)
+
 ## P6-02 — sustained load with PDF import
 
 Measured the current API, PostgreSQL, and Caddy for ten minutes per profile at 1 vCPU with 1 or 2 GiB. Both profiles processed 31,200 HTTPS requests without errors or OOM. Recorded memory and latency, the startup spike and its short repeat, and the commands to reproduce the measurements. [Capacity results](tests/capacity/README.md)
