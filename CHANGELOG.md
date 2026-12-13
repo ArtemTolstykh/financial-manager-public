@@ -20,6 +20,10 @@ The receipt, PDF, and reconciliation checks passed locally against Docker Compos
 
 The Docker Compose HTTPS smoke suite also passed competing family plan edits, an expense submitted during revocation, denied reads and writes after revocation, rollback of a PDF confirmation batch, concurrent PDF confirmation retries, and mobile login throttling. These checks used synthetic accounts and a generated PDF.
 
+## P6-02 — offline startup on iPhone
+
+On a physical iPhone, a new synthetic receipt survived a restart in Airplane Mode in build 1. After Wi-Fi returned, the server received one 56.78 RUB receipt and its item details. An earlier launch showed the loading screen while the client tried to reach the server. The app now opens the cached, previously verified personal space before validating the session online. [Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49128349432)
+
 ## P6-01 — first expense
 
 The expense form opens first account setup when the server confirms the account list is empty. The created account is selected and saved on the device for offline expense entry. Account creation requires a connection. Budget and category selection remain optional.

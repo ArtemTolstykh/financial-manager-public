@@ -79,6 +79,7 @@ final class MobileSession {
     private(set) var busy = false
     private(set) var message: String?
     private var tokens: SessionTokens?
+    @ObservationIgnored private var restoration: Task<Void, Never>?
     private let keychain = SessionKeychain()
     private let http: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -91,10 +92,23 @@ final class MobileSession {
         guard !busy, server == nil else { return }
         message = nil
         busy = true
-        defer { busy = false }
+        let task = Task {
+            defer {
+                restoration = nil
+                busy = false
+            }
+            await restoreSavedSession(address: address)
+        }
+        restoration = task
+        await task.value
+    }
+
+    private func restoreSavedSession(address: String) async {
         do {
             let origin = try Self.origin(address)
             guard let saved = try await keychain.read(from: origin) else { return }
+            // A previously verified space can open its local data while the server is unreachable.
+            activate(saved, at: origin)
             do {
                 var current = saved
                 do {
@@ -102,15 +116,15 @@ final class MobileSession {
                 } catch SessionError.rejected(401) {
                     current = try await exchange(at: origin, path: "/api/v1/mobile/sessions/refresh",
                                                  fields: ["refreshToken": saved.refreshToken])
+                    current.personalSpaceID = saved.personalSpaceID
                     try await keychain.save(current, for: origin)
+                    activate(current, at: origin)
                     current.personalSpaceID = try await personalSpace(at: origin, with: current)
-                } catch let error as URLError where Self.isUnavailable(error) && saved.personalSpaceID != nil {
-                    // This binding was verified online before it was saved.
                 }
                 try await keychain.save(current, for: origin)
                 activate(current, at: origin)
             } catch SessionError.rejected(401) {
-                try await keychain.remove(from: origin)
+                try await clearLocalSession(at: origin)
                 message = "Сессия истекла. Войдите снова."
             }
         } catch {
@@ -147,19 +161,17 @@ final class MobileSession {
     }
 
     func signOut() async {
+        await restoration?.value
         guard !busy, let origin = server, let current = tokens else { return }
         message = nil
         busy = true
         defer { busy = false }
         do {
-            try await keychain.remove(from: origin)
+            try await clearLocalSession(at: origin)
         } catch {
             message = Self.message(for: error)
             return
         }
-        tokens = nil
-        server = nil
-        ledgerScope = nil
         do {
             _ = try await request(at: origin, path: "/api/v1/mobile/sessions/logout",
                                   fields: ["refreshToken": current.refreshToken], expected: 204)
@@ -175,13 +187,23 @@ final class MobileSession {
         server = origin
     }
 
+    private func clearLocalSession(at origin: URL) async throws {
+        try await keychain.remove(from: origin)
+        tokens = nil
+        ledgerScope = nil
+        server = nil
+    }
+
     func ledgerRequest(_ scope: LedgerScope, resource: String, body: Data? = nil, query: [URLQueryItem] = []) async throws -> Data {
+        await restoration?.value
         guard ledgerScope == scope else { throw CancellationError() }
         return try await authorizedRequest(path: "/api/v1/spaces/\(scope.spaceID.uuidString)/\(resource)", body: body, query: query)
     }
 
     func authorizedRequest(path: String, body: Data? = nil, query: [URLQueryItem] = [],
                            contentType: String = "application/json") async throws -> Data {
+        await restoration?.value
+        try Task.checkCancellation()
         guard !busy, let current = tokens, let scope = ledgerScope else { throw CancellationError() }
         do {
             return try await request(at: scope.origin, path: path, bearer: current.accessToken,
@@ -204,10 +226,7 @@ final class MobileSession {
                 return try await request(at: scope.origin, path: path, bearer: refreshed.accessToken,
                                          expected: 200, alternate: body == nil ? nil : 201, body: body, query: query, contentType: contentType)
             } catch SessionError.rejected(401) {
-                try await keychain.remove(from: scope.origin)
-                tokens = nil
-                ledgerScope = nil
-                server = nil
+                try await clearLocalSession(at: scope.origin)
                 message = "Сессия истекла. Войдите снова."
                 throw SessionError.rejected(401)
             }
@@ -231,6 +250,10 @@ final class MobileSession {
                          query: [URLQueryItem] = [], contentType: String = "application/json") async throws -> Data {
         #if DEBUG && targetEnvironment(simulator)
         let fault = ProcessInfo.processInfo.environment["FM_UI_LEDGER_FAULT"]
+        if fault == "slow-offline" {
+            if path == "/api/v1/spaces" { try await Task.sleep(for: .seconds(45)) }
+            throw URLError(.notConnectedToInternet)
+        }
         if fault == "offline" { throw URLError(.notConnectedToInternet) }
         #endif
         var endpoint = URLComponents(url: origin, resolvingAgainstBaseURL: false)!
@@ -256,15 +279,6 @@ final class MobileSession {
         }
         #endif
         return data
-    }
-
-    private static func isUnavailable(_ error: URLError) -> Bool {
-        switch error.code {
-        case .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
-             .cannotConnectToHost, .dnsLookupFailed, .internationalRoamingOff, .dataNotAllowed:
-            true
-        default: false
-        }
     }
 
     private static func origin(_ address: String) throws -> URL {
