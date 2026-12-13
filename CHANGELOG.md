@@ -1,5 +1,9 @@
 # Changes
 
+## P6-02 — full Simulator regression
+
+Added a full-suite option to the `macos-15` workflow. All 14 XCUITests passed on iPhone 16 Pro Simulator with iOS 18.5. PostgreSQL verified the offline retries, linked receipt and statement, budget coverage, income distribution, mixed family purchase, and a single debit posted from the staged PDF. The local Docker Compose HTTPS smoke suite also passed. [Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49107974406)
+
 ## P6-02 — offline expense reconciliation
 
 Added a regression test that links a synthetic QR receipt and a parsed PDF statement row to the expense synced by SwiftUI after an offline restart and a lost acknowledgement. The HTTPS and PostgreSQL checks cover one 12.34 RUB expense, balanced postings, zero reconciliation difference, and isolation from a second account.
