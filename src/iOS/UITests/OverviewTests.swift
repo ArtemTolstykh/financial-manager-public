@@ -352,7 +352,10 @@ final class OverviewTests: XCTestCase {
         if !up.isHittable { app.swipeUp() }
         up.tap()
         up.tap()
-        app.switches["home-widget-receipts"].tap()
+        let receiptSwitch = app.switches["home-widget-receipts"]
+        XCTAssertEqual(receiptSwitch.value as? String, "1")
+        receiptSwitch.tap()
+        XCTAssertEqual(receiptSwitch.value as? String, "0")
         app.buttons["close-home-preferences"].tap()
 
         XCTAssertTrue(amount.waitForExistence(timeout: 20))
@@ -364,7 +367,8 @@ final class OverviewTests: XCTestCase {
         eye.tap()
         XCTAssertEqual(amount.label, "Сумма скрыта")
         let monthlyIncome = app.descendants(matching: .any)["overview-month-income"].firstMatch
-        XCTAssertEqual(monthlyIncome.label, "Сумма скрыта")
+        XCTAssertTrue(monthlyIncome.label.contains("Сумма скрыта"))
+        XCTAssertFalse(monthlyIncome.label.contains(where: \.isNumber))
         let expense = app.descendants(matching: .any)["journal-operation-f6000002-65d4-4680-affa-7ce27a6078db"].firstMatch
         XCTAssertTrue(expense.label.contains("Сумма скрыта"))
         XCTAssertFalse(expense.label.filter(\.isNumber).hasSuffix("24900"))
@@ -395,7 +399,9 @@ final class OverviewTests: XCTestCase {
         XCTAssertEqual(title.label, "Свободно для выделения")
         XCTAssertFalse(receipt.exists)
         openPreferences()
-        app.switches["home-widget-receipts"].tap()
+        XCTAssertEqual(receiptSwitch.value as? String, "0")
+        receiptSwitch.tap()
+        XCTAssertEqual(receiptSwitch.value as? String, "1")
         app.buttons["close-home-preferences"].tap()
         XCTAssertTrue(receipt.waitForExistence(timeout: 15))
         guard amount.waitForExistence(timeout: 15) else { XCTFail("Overview missing after editing widgets"); return }

@@ -19,8 +19,14 @@ struct HomePreferencesView: View {
             Section("Виджеты") {
                 ForEach(Array(preferences.order.enumerated()), id: \.element) { index, widget in
                     HStack(spacing: 4) {
+                        Text(widget.title)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 4)
                         Toggle(widget.title, isOn: Binding(get: { !preferences.hidden.contains(widget) },
                             set: { preferences.setVisible($0, for: widget) }))
+                            .labelsHidden()
+                            .fixedSize()
+                            .accessibilityLabel(widget.title)
                             .accessibilityIdentifier("home-widget-\(widget.id)")
                         moveButton(widget, up: true, disabled: index == 0)
                         moveButton(widget, up: false, disabled: index == preferences.order.count - 1)
