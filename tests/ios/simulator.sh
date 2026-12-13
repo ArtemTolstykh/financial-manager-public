@@ -317,6 +317,18 @@ expense_space="${first_expense%%|*}"
 grep -Eiq "Request finished .* POST .*/spaces/$expense_space/operations - 201 " "$report/api.log"
 grep -Eiq "Request finished .* POST .*/spaces/$expense_space/operations - 200 " "$report/api.log"
 printf 'PASS: first offline expense retried after lost acknowledgment and persisted once without a budget or category.\n'
+FM_TEST_CA="$ca" FM_FIRST_EXPENSE_PASSWORD="$first_expense_password" FM_OVERVIEW_PASSWORD="$overview_password" \
+  python3 tests/ios/verify_expense_chain.py
+
+expense_links=$(PGPASSWORD="$password" "$pg_bin/psql" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+  --host 127.0.0.1 --port 55432 --username financial_manager --dbname postgres --command "
+    SELECT count(*) FROM ledger.operations o
+    JOIN receipts.payments p ON p.payment_space_id = o.space_id AND p.operation_id = o.id
+    JOIN bank_import.rows r ON r.space_id = o.space_id AND r.operation_id = o.id
+    WHERE o.space_id = '$expense_space'::uuid AND o.kind = 'expense' AND r.decision->>'action' = 'link'")
+test "$expense_links" = '1'
+printf 'PASS: PostgreSQL links the receipt and statement row to the same original operation.\n'
+
 if [ "${1:-}" = --mvp-ui ]; then
   exit 0
 fi

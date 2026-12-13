@@ -1,6 +1,6 @@
 """Build a text PDF with synthetic RUB statement rows and an explicit Unicode map."""
 
-def statement_pdf(rows, *, extra="", debits_override=None):
+def statement_pdf(rows, *, extra="", debits_override=None, booked_on="01.12.2026"):
     debits = sum(-amount for _, amount, _ in rows if amount < 0)
     credits = sum(amount for _, amount, _ in rows if amount > 0)
 
@@ -10,7 +10,7 @@ def statement_pdf(rows, *, extra="", debits_override=None):
     lines = ["Справка о движении средств"]
     for time, amount, description in rows:
         charge = ("+" if amount > 0 else "-") + rubles(abs(amount))
-        lines += [f"01.12.2026    01.12.2026    {charge} ₽    {charge} ₽    {description}    —",
+        lines += [f"{booked_on}    {booked_on}    {charge} ₽    {charge} ₽    {description}    —",
                   f"{time}    {time}"]
     lines += [f"Пополнения: {rubles(credits)} ₽",
               f"Расходы: {rubles(debits if debits_override is None else debits_override)} ₽"]
