@@ -1,5 +1,9 @@
 # Changes
 
+## P6-02 — sustained load with PDF import
+
+Measured the current API, PostgreSQL, and Caddy for ten minutes per profile at 1 vCPU with 1 or 2 GiB. Both profiles processed 31,200 HTTPS requests without errors or OOM. Recorded memory and latency, the startup spike and its short repeat, and the commands to reproduce the measurements. [Capacity results](tests/capacity/README.md)
+
 ## P6-02 — full Simulator regression
 
 Added a full-suite option to the `macos-15` workflow. All 14 XCUITests passed on iPhone 16 Pro Simulator with iOS 18.5. PostgreSQL verified the offline retries, linked receipt and statement, budget coverage, income distribution, mixed family purchase, and a single debit posted from the staged PDF. The local Docker Compose HTTPS smoke suite also passed. [Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49107974406)

@@ -1,6 +1,6 @@
 """Build a text PDF with synthetic RUB statement rows and an explicit Unicode map."""
 
-def statement_pdf(rows, *, extra="", debits_override=None, booked_on="01.12.2026"):
+def statement_pdf(rows, *, extra="", debits_override=None, booked_on="01.12.2026", rows_per_page=None):
     debits = sum(-amount for _, amount, _ in rows if amount < 0)
     credits = sum(amount for _, amount, _ in rows if amount > 0)
 
@@ -34,16 +34,27 @@ CMapName currentdict /CMap defineresource pop
 end
 end
 """.encode("ascii")
-    text = "BT /F1 8 Tf 36 750 Td 15 TL\n" + "\n".join(
-        f"<{bytes(mapping[char] for char in line).hex()}> Tj T*" for line in lines) + "\nET"
-
     def stream(data):
         return f"<< /Length {len(data)} >>\nstream\n".encode() + data + b"\nendstream"
 
-    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 6 0 R >>",
-               b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /ToUnicode 5 0 R >>",
-               stream(cmap), stream(text.encode("ascii"))]
+    pages = [lines]
+    if rows_per_page and len(rows) > rows_per_page:
+        transactions = lines[1:-2]
+        per_page = rows_per_page * 2
+        pages = [transactions[start:start + per_page] for start in range(0, len(transactions), per_page)]
+        pages[0].insert(0, lines[0])
+        pages[-1].extend(lines[-2:])
+    kids = " ".join(f"{5 + i * 2} 0 R" for i in range(len(pages)))
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>".encode("ascii"),
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /ToUnicode 4 0 R >>", stream(cmap)]
+    for page in pages:
+        contents = len(objects) + 2
+        objects.append(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 842] "
+                        f"/Resources << /Font << /F1 3 0 R >> >> /Contents {contents} 0 R >>").encode("ascii"))
+        text = "BT /F1 8 Tf 36 750 Td 15 TL\n" + "\n".join(
+            f"<{bytes(mapping[char] for char in line).hex()}> Tj T*" for line in page) + "\nET"
+        objects.append(stream(text.encode("ascii")))
     pdf = bytearray(b"%PDF-1.4\n%" + extra.encode("ascii") + b"\n")
     offsets = []
     for index, obj in enumerate(objects, 1):

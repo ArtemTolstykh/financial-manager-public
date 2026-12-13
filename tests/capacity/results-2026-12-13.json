@@ -1,0 +1,341 @@
+{
+  "source_commit": "612f34a88dadaf21ce67819e98977311911e2e91",
+  "image": "sha256:42126f09ebb50bec1ca6e48f9ca6240197c965f7d65bd8ab991f2ab6b8586df6",
+  "engine": "29.6.2 / Docker Desktop (containerized) / x86_64",
+  "postgres_version": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+  "warmup_seconds": 10,
+  "measurement_seconds": 600,
+  "requests_per_second": {
+    "journal": 40,
+    "expense": 10,
+    "pdf_preview": 2
+  },
+  "statement_rows": 200,
+  "pdf_bytes": 41888,
+  "runs": [
+    {
+      "memory_gib": 1,
+      "cpu_quota_us": 100000,
+      "cpu_period_us": 100000,
+      "memory_limit_bytes": 1073741824,
+      "swap_limit_bytes": 0,
+      "elapsed_seconds": 599.907,
+      "latency": {
+        "journal": {
+          "requests": 24000,
+          "p50_ms": 6.534,
+          "p95_ms": 15.764,
+          "p99_ms": 31.007,
+          "max_ms": 114.25
+        },
+        "expense": {
+          "requests": 6000,
+          "p50_ms": 13.301,
+          "p95_ms": 30.703,
+          "p99_ms": 41.746,
+          "max_ms": 117.952
+        },
+        "pdf_preview": {
+          "requests": 1200,
+          "p50_ms": 176.368,
+          "p95_ms": 196.904,
+          "p99_ms": 270.874,
+          "max_ms": 451.267
+        }
+      },
+      "memory_mib": {
+        "median": 352.23,
+        "sampled_max": 482.99,
+        "lifetime_peak": 499.42
+      },
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      },
+      "cpu_usage_seconds": 323.323,
+      "cpu_throttled_periods": 1436,
+      "database_before": {
+        "expenses": 0,
+        "balance_kopecks": 0,
+        "statements": 0,
+        "statement_rows": 0,
+        "database_bytes": 9534487
+      },
+      "database_after": {
+        "expenses": 6100,
+        "balance_kopecks": -7527400,
+        "statements": 1220,
+        "statement_rows": 244000,
+        "database_bytes": 87735319
+      },
+      "minute_windows": [
+        {
+          "from_second": 0,
+          "to_second": 60,
+          "max_memory_mib": 219.34,
+          "p95_ms": {
+            "journal": 39.929,
+            "expense": 46.161,
+            "pdf_preview": 339.263
+          }
+        },
+        {
+          "from_second": 60,
+          "to_second": 120,
+          "max_memory_mib": 256.41,
+          "p95_ms": {
+            "journal": 8.467,
+            "expense": 34.303,
+            "pdf_preview": 191.101
+          }
+        },
+        {
+          "from_second": 120,
+          "to_second": 180,
+          "max_memory_mib": 286.18,
+          "p95_ms": {
+            "journal": 9.419,
+            "expense": 33.551,
+            "pdf_preview": 193.865
+          }
+        },
+        {
+          "from_second": 180,
+          "to_second": 240,
+          "max_memory_mib": 301.62,
+          "p95_ms": {
+            "journal": 9.493,
+            "expense": 31.114,
+            "pdf_preview": 187.23
+          }
+        },
+        {
+          "from_second": 240,
+          "to_second": 300,
+          "max_memory_mib": 351.37,
+          "p95_ms": {
+            "journal": 14.345,
+            "expense": 30.157,
+            "pdf_preview": 196.453
+          }
+        },
+        {
+          "from_second": 300,
+          "to_second": 360,
+          "max_memory_mib": 371.22,
+          "p95_ms": {
+            "journal": 20.675,
+            "expense": 28.017,
+            "pdf_preview": 184.681
+          }
+        },
+        {
+          "from_second": 360,
+          "to_second": 420,
+          "max_memory_mib": 402.25,
+          "p95_ms": {
+            "journal": 18.908,
+            "expense": 25.642,
+            "pdf_preview": 186.244
+          }
+        },
+        {
+          "from_second": 420,
+          "to_second": 480,
+          "max_memory_mib": 433.48,
+          "p95_ms": {
+            "journal": 16.393,
+            "expense": 23.989,
+            "pdf_preview": 183.021
+          }
+        },
+        {
+          "from_second": 480,
+          "to_second": 540,
+          "max_memory_mib": 466.3,
+          "p95_ms": {
+            "journal": 14.773,
+            "expense": 22.201,
+            "pdf_preview": 186.571
+          }
+        },
+        {
+          "from_second": 540,
+          "to_second": 600,
+          "max_memory_mib": 482.99,
+          "p95_ms": {
+            "journal": 12.446,
+            "expense": 20.239,
+            "pdf_preview": 208.313
+          }
+        }
+      ]
+    },
+    {
+      "memory_gib": 2,
+      "cpu_quota_us": 100000,
+      "cpu_period_us": 100000,
+      "memory_limit_bytes": 2147483648,
+      "swap_limit_bytes": 0,
+      "elapsed_seconds": 599.908,
+      "latency": {
+        "journal": {
+          "requests": 24000,
+          "p50_ms": 6.397,
+          "p95_ms": 9.888,
+          "p99_ms": 17.11,
+          "max_ms": 143.369
+        },
+        "expense": {
+          "requests": 6000,
+          "p50_ms": 12.519,
+          "p95_ms": 19.203,
+          "p99_ms": 288.469,
+          "max_ms": 3891.34
+        },
+        "pdf_preview": {
+          "requests": 1200,
+          "p50_ms": 186.27,
+          "p95_ms": 296.041,
+          "p99_ms": 2243.66,
+          "max_ms": 4244.447
+        }
+      },
+      "memory_mib": {
+        "median": 354.13,
+        "sampled_max": 485.7,
+        "lifetime_peak": 502.55
+      },
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      },
+      "cpu_usage_seconds": 335.136,
+      "cpu_throttled_periods": 1404,
+      "database_before": {
+        "expenses": 0,
+        "balance_kopecks": 0,
+        "statements": 0,
+        "statement_rows": 0,
+        "database_bytes": 9534487
+      },
+      "database_after": {
+        "expenses": 6100,
+        "balance_kopecks": -7527400,
+        "statements": 1220,
+        "statement_rows": 244000,
+        "database_bytes": 87440407
+      },
+      "minute_windows": [
+        {
+          "from_second": 0,
+          "to_second": 60,
+          "max_memory_mib": 226.14,
+          "p95_ms": {
+            "journal": 15.278,
+            "expense": 2184.58,
+            "pdf_preview": 3424.582
+          }
+        },
+        {
+          "from_second": 60,
+          "to_second": 120,
+          "max_memory_mib": 255.08,
+          "p95_ms": {
+            "journal": 11.964,
+            "expense": 21.041,
+            "pdf_preview": 307.402
+          }
+        },
+        {
+          "from_second": 120,
+          "to_second": 180,
+          "max_memory_mib": 286.55,
+          "p95_ms": {
+            "journal": 13.226,
+            "expense": 23.873,
+            "pdf_preview": 398.736
+          }
+        },
+        {
+          "from_second": 180,
+          "to_second": 240,
+          "max_memory_mib": 303.59,
+          "p95_ms": {
+            "journal": 8.81,
+            "expense": 17.133,
+            "pdf_preview": 210.915
+          }
+        },
+        {
+          "from_second": 240,
+          "to_second": 300,
+          "max_memory_mib": 351.92,
+          "p95_ms": {
+            "journal": 8.39,
+            "expense": 16.307,
+            "pdf_preview": 198.957
+          }
+        },
+        {
+          "from_second": 300,
+          "to_second": 360,
+          "max_memory_mib": 374.06,
+          "p95_ms": {
+            "journal": 8.369,
+            "expense": 16.301,
+            "pdf_preview": 198.374
+          }
+        },
+        {
+          "from_second": 360,
+          "to_second": 420,
+          "max_memory_mib": 405.38,
+          "p95_ms": {
+            "journal": 8.416,
+            "expense": 16.403,
+            "pdf_preview": 205.931
+          }
+        },
+        {
+          "from_second": 420,
+          "to_second": 480,
+          "max_memory_mib": 436.5,
+          "p95_ms": {
+            "journal": 8.262,
+            "expense": 16.286,
+            "pdf_preview": 206.207
+          }
+        },
+        {
+          "from_second": 480,
+          "to_second": 540,
+          "max_memory_mib": 467.78,
+          "p95_ms": {
+            "journal": 8.617,
+            "expense": 16.515,
+            "pdf_preview": 210.311
+          }
+        },
+        {
+          "from_second": 540,
+          "to_second": 600,
+          "max_memory_mib": 485.7,
+          "p95_ms": {
+            "journal": 8.368,
+            "expense": 16.187,
+            "pdf_preview": 202.825
+          }
+        }
+      ]
+    }
+  ]
+}

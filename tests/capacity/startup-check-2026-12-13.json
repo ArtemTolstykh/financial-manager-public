@@ -1,0 +1,181 @@
+{
+  "source_commit": "612f34a88dadaf21ce67819e98977311911e2e91",
+  "image": "sha256:42126f09ebb50bec1ca6e48f9ca6240197c965f7d65bd8ab991f2ab6b8586df6",
+  "engine": "29.6.2 / Docker Desktop (containerized) / x86_64",
+  "postgres_version": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+  "warmup_seconds": 10,
+  "measurement_seconds": 90,
+  "requests_per_second": {
+    "journal": 40,
+    "expense": 10,
+    "pdf_preview": 2
+  },
+  "statement_rows": 200,
+  "pdf_bytes": 41888,
+  "runs": [
+    {
+      "memory_gib": 2,
+      "cpu_quota_us": 100000,
+      "cpu_period_us": 100000,
+      "memory_limit_bytes": 2147483648,
+      "swap_limit_bytes": 0,
+      "elapsed_seconds": 89.908,
+      "latency": {
+        "journal": {
+          "requests": 3600,
+          "p50_ms": 6.939,
+          "p95_ms": 21.736,
+          "p99_ms": 25.015,
+          "max_ms": 121.939
+        },
+        "expense": {
+          "requests": 900,
+          "p50_ms": 13.938,
+          "p95_ms": 28.96,
+          "p99_ms": 34.524,
+          "max_ms": 137.98
+        },
+        "pdf_preview": {
+          "requests": 180,
+          "p50_ms": 173.522,
+          "p95_ms": 268.158,
+          "p99_ms": 429.854,
+          "max_ms": 446.612
+        }
+      },
+      "memory_mib": {
+        "median": 217.67,
+        "sampled_max": 233.91,
+        "lifetime_peak": 251.09
+      },
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      },
+      "cpu_usage_seconds": 53.582,
+      "cpu_throttled_periods": 278,
+      "database_before": {
+        "expenses": 0,
+        "balance_kopecks": 0,
+        "statements": 0,
+        "statement_rows": 0,
+        "database_bytes": 9534487
+      },
+      "database_after": {
+        "expenses": 1000,
+        "balance_kopecks": -1234000,
+        "statements": 200,
+        "statement_rows": 40000,
+        "database_bytes": 22436887
+      },
+      "minute_windows": [
+        {
+          "from_second": 0,
+          "to_second": 60,
+          "max_memory_mib": 223.26,
+          "p95_ms": {
+            "journal": 22.522,
+            "expense": 30.353,
+            "pdf_preview": 343.059
+          }
+        },
+        {
+          "from_second": 60,
+          "to_second": 90,
+          "max_memory_mib": 233.91,
+          "p95_ms": {
+            "journal": 17.55,
+            "expense": 25.203,
+            "pdf_preview": 186.517
+          }
+        }
+      ]
+    },
+    {
+      "memory_gib": 1,
+      "cpu_quota_us": 100000,
+      "cpu_period_us": 100000,
+      "memory_limit_bytes": 1073741824,
+      "swap_limit_bytes": 0,
+      "elapsed_seconds": 89.907,
+      "latency": {
+        "journal": {
+          "requests": 3600,
+          "p50_ms": 6.977,
+          "p95_ms": 30.75,
+          "p99_ms": 33.963,
+          "max_ms": 38.456
+        },
+        "expense": {
+          "requests": 900,
+          "p50_ms": 14.292,
+          "p95_ms": 37.589,
+          "p99_ms": 44.336,
+          "max_ms": 52.964
+        },
+        "pdf_preview": {
+          "requests": 180,
+          "p50_ms": 182.001,
+          "p95_ms": 261.493,
+          "p99_ms": 346.638,
+          "max_ms": 352.022
+        }
+      },
+      "memory_mib": {
+        "median": 215.87,
+        "sampled_max": 230.47,
+        "lifetime_peak": 246.97
+      },
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0
+      },
+      "cpu_usage_seconds": 53.545,
+      "cpu_throttled_periods": 246,
+      "database_before": {
+        "expenses": 0,
+        "balance_kopecks": 0,
+        "statements": 0,
+        "statement_rows": 0,
+        "database_bytes": 9534487
+      },
+      "database_after": {
+        "expenses": 1000,
+        "balance_kopecks": -1234000,
+        "statements": 200,
+        "statement_rows": 40000,
+        "database_bytes": 22551575
+      },
+      "minute_windows": [
+        {
+          "from_second": 0,
+          "to_second": 60,
+          "max_memory_mib": 220.27,
+          "p95_ms": {
+            "journal": 31.769,
+            "expense": 39.124,
+            "pdf_preview": 269.159
+          }
+        },
+        {
+          "from_second": 60,
+          "to_second": 90,
+          "max_memory_mib": 230.47,
+          "p95_ms": {
+            "journal": 13.023,
+            "expense": 33.031,
+            "pdf_preview": 246.1
+          }
+        }
+      ]
+    }
+  ]
+}
