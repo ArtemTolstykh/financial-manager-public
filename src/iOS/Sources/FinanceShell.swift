@@ -70,19 +70,18 @@ struct FinanceShell: View {
     @State private var section = FinanceSection.home
     @State private var space = FinanceSpace.personal
     @State private var sheet: Sheet?
-    @State private var store: OverviewStore
+    let previewOverview: PersonalOverview?
     @State private var receipts = ReceiptQueue()
     @State private var refresh = 0
 
     private struct OverviewLoad: Hashable {
         let scope: LedgerScope?
         let refresh: Int
-        let deliveries: Int
     }
 
     private var overviewLoad: OverviewLoad {
         OverviewLoad(scope: section == .home && space == .personal && scenePhase == .active ? session?.ledgerScope : nil,
-                     refresh: refresh, deliveries: ledger?.budgetChanges ?? 0)
+                     refresh: refresh)
     }
 
     private var homePreferences: Binding<HomePreferences> {
@@ -91,18 +90,18 @@ struct FinanceShell: View {
     }
 
     init(appearance: Binding<FinanceAppearance>, address: String = "https://127.0.0.1:9443",
-         session: MobileSession? = nil, store: OverviewStore? = nil, ledger: OfflineLedger? = nil) {
+         session: MobileSession? = nil, previewOverview: PersonalOverview? = nil, ledger: OfflineLedger? = nil) {
         _appearance = appearance
         self.address = address
         self.session = session
         self.ledger = ledger
         let scope = session?.ledgerScope
         _savedHomePreferences = AppStorage(wrappedValue: Data(), scope.map { HomePreferences.storageKey(for: $0) } ?? "previewHome")
-        _store = State(initialValue: store ?? OverviewStore())
+        self.previewOverview = previewOverview
     }
 
     private enum Sheet: Identifiable {
-        case settings, add, inbox, bankStatements, firstAccount, action(AddAction)
+        case settings, add, inbox, bankStatements, firstAccount, action(AddAction), operation(JournalOperation)
 
         var id: String {
             switch self {
@@ -112,6 +111,7 @@ struct FinanceShell: View {
             case .bankStatements: "bank-statements"
             case .firstAccount: "first-account"
             case .action(let action): action.rawValue
+            case .operation(let item): item.id.uuidString
             }
         }
     }
@@ -170,6 +170,12 @@ struct FinanceShell: View {
                 if let session, let selected = session.ledgerScope {
                     BankStatementsView(session: session, scope: selected) { sheet = nil }
                 }
+            case .operation(let item):
+                if let ledger, let session, let selected = session.ledgerScope {
+                    NavigationStack {
+                        PersonalOperationDetails(operation: item, ledger: ledger, session: session, scope: selected)
+                    }
+                }
             case .firstAccount:
                 if let session, let selected = session.ledgerScope {
                     FirstAccountForm(session: session, scope: selected, saved: { account in
@@ -179,9 +185,11 @@ struct FinanceShell: View {
                 }
             }
         }
-        .task(id: overviewLoad) { await reloadOverview() }
+        .task(id: overviewLoad) {
+            if overviewLoad.scope != nil { ledger?.refreshOverview() }
+        }
         .refreshable {
-            if section == .home { await reloadOverview() }
+            if section == .home { ledger?.refreshOverview() }
             else if section == .operations { refresh += 1 }
         }
         .task(id: scenePhase == .active ? session?.ledgerScope : nil) {
@@ -238,10 +246,13 @@ struct FinanceShell: View {
         } else {
             switch section {
             case .home:
-                FinanceOverview(state: store.state(for: session?.ledgerScope), preferences: homePreferences,
+                let scopedLedger = ledger?.scope == session?.ledgerScope ? ledger : nil
+                FinanceOverview(overview: scopedLedger?.overview ?? previewOverview, syncDelayed: scopedLedger?.syncDelayed ?? false,
+                                hasLocalChanges: scopedLedger?.hasUnreflectedOperations ?? false, preferences: homePreferences,
                                 openReceipts: session?.ledgerScope == nil ? nil : { sheet = .inbox }, scan: { sheet = .action(.receipt) },
                                 expense: { sheet = .action(.expense) }, createAccount: { sheet = .firstAccount },
-                                showOperations: { section = .operations }, retry: { refresh += 1 })
+                                showOperations: { section = .operations },
+                                openOperation: scopedLedger == nil ? nil : { sheet = .operation($0) }, retry: { refresh += 1 })
             case .operations:
                 if let session, let selected = session.ledgerScope {
                     Button(HomeWidget.receipts.title, systemImage: "list.bullet.rectangle") { sheet = .inbox }
@@ -249,10 +260,10 @@ struct FinanceShell: View {
                     Button("Выписки банка", systemImage: "doc.text") { sheet = .bankStatements }
                         .accessibilityIdentifier("bank-statements")
                     if let ledger, ledger.scope == selected {
-                        LedgerQueueView(ledger: ledger, session: session, scope: selected)
+                        LedgerQueueView(ledger: ledger, session: session, scope: selected) { sheet = .operation($0) }
+                        PersonalJournalView(session: session, scope: selected, ledger: ledger) { sheet = .operation($0) }
+                            .id(JournalLoad(scope: selected, refresh: refresh, deliveries: ledger.budgetChanges))
                     }
-                    PersonalJournalView(session: session, scope: selected)
-                        .id(OverviewLoad(scope: selected, refresh: refresh, deliveries: ledger?.budgetChanges ?? 0))
                 }
             case .budgets:
                 if let ledger, let session, let selected = session.ledgerScope, ledger.scope == selected {
@@ -268,9 +279,10 @@ struct FinanceShell: View {
         }
     }
 
-    private func reloadOverview() async {
-        guard let session, let selected = overviewLoad.scope else { return }
-        await store.load(selected, session: session)
+    private struct JournalLoad: Hashable {
+        let scope: LedgerScope
+        let refresh: Int
+        let deliveries: Int
     }
 }
 

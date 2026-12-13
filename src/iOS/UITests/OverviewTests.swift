@@ -621,6 +621,66 @@ final class OverviewTests: XCTestCase {
     }
 
     @MainActor
+    func testOfflineBalanceUpdatesAndExpenseCanBeReversed() throws {
+        let password = try XCTUnwrap(ProcessInfo.processInfo.environment["FM_OFFLINE_BALANCE_PASSWORD"])
+        let app = configuredApp()
+        let balance = app.staticTexts["overview-balance"]
+        let home = app.buttons["tab-home"]
+        let journal = app.buttons["tab-operations"]
+
+        func expectBalance(_ digits: String) {
+            let pattern = "^\\D*" + digits.map(String.init).joined(separator: "\\D*") + "\\D*$"
+            let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label MATCHES %@", pattern), object: balance)
+            XCTAssertEqual(XCTWaiter.wait(for: [expected], timeout: 15), .completed)
+        }
+
+        app.launchEnvironment = ["FM_UI_LOGIN": "simulator-offline-balance", "FM_UI_PASSWORD": password]
+        app.launch()
+        if home.waitForExistence(timeout: 3) { signOut(app) }
+        submit(in: app)
+        XCTAssertTrue(balance.waitForExistence(timeout: 20))
+        expectBalance("1900000")
+
+        app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "offline", "FM_UI_LEDGER_AMOUNT": "1000"]
+        app.launch()
+        XCTAssertTrue(balance.waitForExistence(timeout: 15))
+        expectBalance("1900000")
+        app.buttons["tab-add"].tap()
+        app.descendants(matching: .any)["add-expense"].firstMatch.tap()
+        let save = app.buttons["ledger-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15) && save.isEnabled)
+        save.tap()
+        expectBalance("1800000")
+
+        app.terminate()
+        app.launchEnvironment = ["FM_UI_LEDGER_FAULT": "offline"]
+        app.launch()
+        XCTAssertTrue(balance.waitForExistence(timeout: 15))
+        expectBalance("1800000")
+        journal.tap()
+        let queuedExpense = app.buttons["open-queued-expense"]
+        XCTAssertTrue(queuedExpense.waitForExistence(timeout: 10))
+        queuedExpense.tap()
+        app.buttons["operation-reverse"].tap()
+        app.alerts.buttons["Подтвердить отмену"].tap()
+        home.tap()
+        expectBalance("1900000")
+
+        app.terminate()
+        app.launchEnvironment = [:]
+        app.launch()
+        XCTAssertTrue(journal.waitForExistence(timeout: 15))
+        journal.tap()
+        let delivered = app.staticTexts.matching(identifier: "ledger-status-server")
+        let bothDelivered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: delivered)
+        XCTAssertEqual(XCTWaiter.wait(for: [bothDelivered], timeout: 25), .completed)
+        home.tap()
+        expectBalance("1900000")
+        signOut(app)
+    }
+
+    @MainActor
     func testOfflineOperationSurvivesRestartAndRetriesLostResponse() {
         let app = launchApp()
         XCTAssertTrue(app.buttons["tab-add"].waitForExistence(timeout: 20))

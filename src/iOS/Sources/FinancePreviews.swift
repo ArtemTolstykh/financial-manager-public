@@ -8,12 +8,12 @@ private let overview = PersonalOverview(
 )
 
 #Preview("Главная · светлая") {
-    FinanceShell(appearance: .constant(.light), store: OverviewStore(state: .loaded(overview)))
+    FinanceShell(appearance: .constant(.light), previewOverview: overview)
         .preferredColorScheme(.light)
 }
 
 #Preview("Главная · тёмная") {
-    FinanceShell(appearance: .constant(.dark), store: OverviewStore(state: .loaded(overview)))
+    FinanceShell(appearance: .constant(.dark), previewOverview: overview)
         .preferredColorScheme(.dark)
 }
 #endif

@@ -1,5 +1,9 @@
 # Changes
 
+## iOS — offline balance and operation reversal
+
+Home opens the last saved overview for the current personal space. Expense and reversal commands immediately adjust the displayed balance, and the next confirmed snapshot replaces those local adjustments. The journal keeps the original operation and its linked reversal. Operations are ordered by booking date and then by creation time, newest first. The HTTPS Compose suite verified the order across pages and the ledger after reversal. Four tests passed on an iPhone 17 Pro simulator with iOS 26.4.1 on `macos-26`. PostgreSQL confirmed one expense and one reversal with the opening balance restored. [Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49147861144)
+
 ## P6-03 — local encrypted backup and recovery
 
 Restored a synthetic PostgreSQL backup encrypted with age into a fresh Compose database. HTTPS verification passed in 19.13 s and confirmed account balances, balanced postings, receipt and bank statement linkage, and family access. A wrong key and damaged ciphertext were rejected. [Restore drill](tests/compose/BACKUP-RESTORE.md)

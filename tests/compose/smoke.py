@@ -346,7 +346,7 @@ def verify_reconciliation(port, context, first, second):
     require([row["id"] for row in history()["operations"]] == [opening["openingOperationId"]],
             "Preview must not post anything")
 
-    correction = dict(id=str(uuid.uuid4()), bookedOn="2026-12-10", expectedBalanceKopecks=4_850_000,
+    correction = dict(id="f0000000-0000-4000-8000-000000000001", bookedOn="2026-12-10", expectedBalanceKopecks=4_850_000,
                       actualBalanceKopecks=4_720_000, reason="Missing debit", comment="Statement comparison")
     call(reconciliation, 404, correction, access=second[1])
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -370,7 +370,7 @@ def verify_reconciliation(port, context, first, second):
     require(call(reconciliation, 409, no_change)["code"] == "ledger_no_adjustment",
             "Equal observed balance must not create an adjustment")
 
-    next_correction = dict(correction, id=str(uuid.uuid4()), expectedBalanceKopecks=4_720_000,
+    next_correction = dict(correction, id="10000000-0000-4000-8000-000000000002", expectedBalanceKopecks=4_720_000,
                            actualBalanceKopecks=4_750_000, comment=None)
     positive = call(reconciliation, 201, next_correction)
     undo = call(operations, 201, dict(id=str(uuid.uuid4()), kind="reversal", bookedOn="2026-12-11",
@@ -388,8 +388,8 @@ def verify_reconciliation(port, context, first, second):
     require(len(page["operations"]) == 1 and page["nextCursor"], "First page must have a continuation")
     tail = history(limit=1, cursor=page["nextCursor"], **filters)
     require(len(tail["operations"]) == 1 and tail["nextCursor"] is None, "Second page must exhaust both adjustments")
-    require(sorted(page["operations"] + tail["operations"], key=lambda row: row["id"])
-            == sorted([original, positive], key=lambda row: row["id"]), "Filters or cursor lost or duplicated history")
+    require(page["operations"] + tail["operations"] == [positive | {"isReversed": True}, original],
+            "Same-day history must put the newest entry first and preserve both entries across pages")
     require([row["kind"] for row in history()["operations"]] == ["reversal", "adjustment", "adjustment", "opening"],
             "History must include originals, corrections and reversal ordered by date")
     require(history(kind="expense")["operations"] == [], "Corrections must not appear as expenses")
@@ -518,7 +518,8 @@ def verify_budgets(port, context, first, second):
     require(reversed_["budgetId"] == food_id and reversed_["categoryId"] == category["id"] and
             by_id(call("budgets"))[food_id] == 150_000, "Cancellation must restore the original budget")
     journal = call(f"operations?accountId={account['id']}")["operations"]
-    require(journal[:2] == [reversed_, entry], "Journal must preserve classified expense and reversal separately")
+    require(journal[:2] == [reversed_, entry | {"isReversed": True}],
+            "Journal must preserve classified expense and reversal separately")
 
     call("budgets/allocations", 201, move(2_000, source=food_id))
     path = f"/api/v1/spaces/{first[0]}/budgets/allocations"

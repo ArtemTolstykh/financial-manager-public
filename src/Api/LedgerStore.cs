@@ -71,7 +71,8 @@ internal sealed class LedgerStore(NpgsqlDataSource data)
                                         ) OR EXISTS (
                                             SELECT 1 FROM budgets.shared_purchase_refunds r
                                             WHERE r.payment_space_id = o.space_id AND r.id = o.id
-                                        )) THEN 'purchase_refund' END)
+                                        )) THEN 'purchase_refund' END),
+                   EXISTS (SELECT 1 FROM ledger.operations undo WHERE undo.space_id = o.space_id AND undo.reverses_id = o.id)
             FROM identity.spaces AS s
             LEFT JOIN LATERAL (
                 SELECT operation.*
@@ -81,8 +82,10 @@ internal sealed class LedgerStore(NpgsqlDataSource data)
                   AND ($4::date IS NULL OR operation.booked_on <= $4)
                   AND ($5::uuid IS NULL OR $5 IN (operation.debit_account_id, operation.credit_account_id))
                   AND ($6::text IS NULL OR operation.kind = $6)
-                  AND ($7::date IS NULL OR (operation.booked_on, operation.id) < ($7, $8::uuid))
-                ORDER BY operation.booked_on DESC, operation.id DESC
+                  AND ($7::date IS NULL OR (operation.booked_on, operation.created_at, operation.id) < ($7,
+                    (SELECT anchor.created_at FROM ledger.operations anchor WHERE anchor.space_id = s.id
+                        AND anchor.id = $8 AND anchor.booked_on = $7), $8::uuid))
+                ORDER BY operation.booked_on DESC, operation.created_at DESC, operation.id DESC
                 LIMIT $9
             ) AS o ON true
             LEFT JOIN budgets.family_movements m ON m.space_id = o.space_id AND m.id = o.id
@@ -90,7 +93,7 @@ internal sealed class LedgerStore(NpgsqlDataSource data)
             LEFT JOIN budgets.purchase_settlements settlement ON settlement.space_id = o.space_id AND settlement.id = o.id
             WHERE s.id = $1 AND EXISTS (SELECT 1 FROM identity.space_access a WHERE a.space_id = s.id AND a.user_id = $2)
               AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM ledger.accounts WHERE space_id = s.id AND id = $5))
-            ORDER BY o.booked_on DESC, o.id DESC
+            ORDER BY o.booked_on DESC, o.created_at DESC, o.id DESC
             """;
 
     public async Task<LedgerJournalPage?> ListOperationsAsync(Guid spaceId, Guid actorId, LedgerJournalQuery filters,
@@ -116,7 +119,11 @@ internal sealed class LedgerStore(NpgsqlDataSource data)
         {
             if (!reader.IsDBNull(17))
             {
-                operations.Add(ReadEntry(reader).ToReceipt(reader.GetGuid(17)) with { FamilyMovement = NullableText(reader, 18) });
+                operations.Add(ReadEntry(reader).ToReceipt(reader.GetGuid(17)) with
+                {
+                    FamilyMovement = NullableText(reader, 18),
+                    IsReversed = reader.GetBoolean(19) ? true : null
+                });
             }
         } while (await reader.ReadAsync(cancellation));
 
@@ -572,7 +579,8 @@ internal sealed record LedgerOperationReceipt(Guid Id, string Kind, long AmountK
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CategoryId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IncomePlan? IncomePlan,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReversalImpact[]? ReversalPreview,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FamilyMovement = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FamilyMovement = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? IsReversed = null);
 internal sealed record LedgerAdjustment(Guid AccountId, long PreviousBalanceKopecks, long ObservedBalanceKopecks, string? Comment)
 {
     public decimal DifferenceKopecks => (decimal)ObservedBalanceKopecks - PreviousBalanceKopecks;

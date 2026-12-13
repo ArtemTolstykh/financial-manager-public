@@ -4,6 +4,7 @@ struct LedgerQueueView: View {
     let ledger: OfflineLedger
     let session: MobileSession
     let scope: LedgerScope
+    let openOperation: (JournalOperation) -> Void
     @State private var reviewed: QueuedLedgerOperation?
 
     var body: some View {
@@ -27,6 +28,10 @@ struct LedgerQueueView: View {
                             Button(status == .conflict ? "Проверить распределение" : "Распределение дохода") {
                                 reviewed = operation
                             }
+                        } else if let entry = operation.journalOperation, status != .conflict,
+                                  entry.kind == "expense" || entry.kind == "income" {
+                            Button("Открыть операцию") { openOperation(entry) }
+                                .accessibilityIdentifier("open-queued-\(entry.kind)")
                         }
                     }
                     if ledger.syncDelayed {
