@@ -1,0 +1,4 @@
+**
+!deploy/caddy/Caddyfile
+!deploy/postgres/01-demo.sql
+!tests/capacity/start.sh
