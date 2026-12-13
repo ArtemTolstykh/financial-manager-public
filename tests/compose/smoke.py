@@ -108,6 +108,19 @@ def verify_identity(compose, port, context):
     return (first_space["id"], logged_in["accessToken"]), (second_space["id"], second["accessToken"])
 
 
+def verify_mobile_rate_limit(compose, port, context, session):
+    # A fresh API process starts with an empty limiter on this isolated test instance.
+    compose("restart", "api")
+    wait_for_status(port, "/health/ready", context, 200)
+    attempt = {"login": "unregistered-test-user", "password": "synthetic-invalid-password"}
+    statuses = [request(port, "/api/v1/mobile/sessions", context, "POST", attempt)[0] for _ in range(31)]
+    require(statuses == [401] * 30 + [429], "Mobile login did not enforce the configured rate limit")
+    status, payload = request(port, "/api/v1/spaces", context, token=session[1])
+    require(status == 200 and any(space["id"] == session[0] for space in json.loads(payload)),
+            "Login throttling affected an existing mobile session")
+    print("PASS: mobile login rejects excess attempts while an existing session can still read its own space.")
+
+
 def verify_personal_overview(compose, port, context):
     today = datetime.now(timezone(timedelta(hours=3))).date()
     prior = (today.replace(day=1) - timedelta(days=1)).isoformat()
@@ -678,6 +691,19 @@ def verify_family(compose, port, context, first, second):
                       {"memberId": roster["member-b"], "basisPoints": 2500}]}
     call(prefix + "/plans", second, 404, goal)
     call(prefix + "/plans", first, body=goal)
+    next_month = (month + timedelta(days=32)).replace(day=1)
+    plan_edits = [goal | {"month": str(next_month), "goalKopecks": amount} for amount in (21000, 22000)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(request, port, root + prefix + "/plans", context, "POST", edit, first[1])
+                for edit in plan_edits]
+        edits = [job.result() for job in jobs]
+    require(sorted(status for status, _ in edits) == [200, 409], "Competing family plan edits both changed the same version")
+    winner = next(edit for edit, (status, _) in zip(plan_edits, edits) if status == 200)
+    rejected = next(payload for status, payload in edits if status == 409)
+    require(json.loads(rejected)["code"] == "family_plan_changed", "Expected a conflict for the stale family plan version")
+    saved = call(prefix + f"/summary?date={next_month}", first)
+    require(saved["version"] == 1 and saved["goalKopecks"] == winner["goalKopecks"],
+            "The stale edit overwrote the winning family plan")
     call(f"/spaces/{second[0]}/operations", second, 201, {"id": uid(), "kind": "income", "bookedOn": str(today),
         "amountKopecks": 40000, "toAccountId": private_second})
 
@@ -751,12 +777,31 @@ def verify_family(compose, port, context, first, second):
     call(ledger + "/accounts", observer, 404)
     call(ledger + "/operations", observer, 404)
     call(prefix + "/summary", observer, 404)
-    call(prefix + "/members/revoke", first, body={"userId": roster["member-b"]})
+    queued = expense | {"id": uid(), "amountKopecks": 700}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        write = pool.submit(request, port, root + ledger + "/operations", context, "POST", queued, second[1])
+        revoke = pool.submit(call, prefix + "/members/revoke", first, body={"userId": roster["member-b"]})
+        write_status, _ = write.result()
+        revoke.result()
+    require(write_status in (201, 404), "The concurrent expense must either commit before revocation or be denied")
+    post_revoke = call(ledger + "/operations", first)["operations"]
+    booked = [entry for entry in post_revoke if entry["id"] == queued["id"]]
+    committed = write_status == 201
+    require(len(booked) == int(committed) and (not booked or booked[0]["amountKopecks"] == 700),
+            "The result of the concurrent expense differs from the journal")
+    expected_balance = 15000 - (700 if committed else 0)
+    require(call(ledger + "/accounts", first)["accounts"][0]["balanceKopecks"] == expected_balance,
+            "Concurrent revocation and expense produced an incorrect balance")
     call(ledger + "/operations", second, 404, expense)
+    call(ledger + "/operations", second, 404, queued)
+    call(ledger + "/operations", second, 404, queued | {"id": uid()})
     call(ledger + "/operations", second, 404)
+    require(call(ledger + "/operations", first)["operations"] == post_revoke,
+            "A revoked member changed the journal using an active session")
     require(len(call("/spaces", second)) == 1, "Revoked family is still visible")
     call(f"/spaces/{second[0]}/accounts", second)
     print("PASS: family balance and journal, personal isolation, observer and writer revocation, reports and partial contributions.")
+    print("PASS: competing family plan edits, expense racing revocation and denied offline replay after revocation.")
 
     virtual, prefix, ledger = family("Custody", "virtual")
     accept(second, invite(prefix, "member-b", "member"))
@@ -873,6 +918,9 @@ def verify_family(compose, port, context, first, second):
             "Refund of a personally funded family item did not reduce family expenses")
     require(call(ledger + "/accounts", observer)["accounts"][0]["balanceKopecks"] == 121000,
             "Refund credited the wrong account")
+    call(prefix + "/members/revoke", first, body={"userId": roster["family-reader"]})
+    call(prefix + "/purchases", observer, 404)
+    call(f"/spaces/{observer[0]}/accounts", observer)
     print("PASS: mixed purchases, budget rules, projection privacy, partial settlements, concurrent payments and refunds.")
 
 
@@ -1133,7 +1181,10 @@ def verify_bank_statements(port, context, first, second, qr_account):
     require(details["debitsKopecks"] == 2334 and len(details["rows"]) == 4, "Preview totals or rows differ")
     bought, transfer, first_small, second_small = details["rows"]
     require([match["id"] for match in bought["matches"]] == [prior], "Missing match to existing receipt expense")
-    require(len(call(root + "operations?accountId=" + qr_account)["operations"]) == 1, "Preview changed journal")
+    journal_path = root + "operations?accountId=" + qr_account
+    original = call(journal_path)
+    accounts_before = call(root + "accounts")
+    require(len(original["operations"]) == 1, "Preview changed journal")
     post = {"rowId": bought["id"], "action": "post"}
     confirm = endpoint + "/" + source + "/confirm"
     call(confirm, 409, {"rows": [post]})
@@ -1141,8 +1192,18 @@ def verify_bank_statements(port, context, first, second, qr_account):
     batch = {"rows": [{"rowId": bought["id"], "action": "link", "operationId": prior},
                       {"rowId": first_small["id"], "action": "post"},
                       {"rowId": second_small["id"], "action": "post"}]}
-    call(confirm, body=batch)
-    call(confirm, body=batch)
+    call(confirm, 404, batch, member=second)
+    partial = {"rows": [batch["rows"][1], {"rowId": transfer["id"], "action": "post"}]}
+    conflict = call(confirm, 409, partial)
+    require(conflict["rowId"] == transfer["id"] and conflict["code"] == "transfer_requires_both_accounts",
+            "Expected the second decision in the batch to fail")
+    require(call(journal_path) == original and call(root + "accounts") == accounts_before and
+            all(row["decision"] is None and row["operationId"] is None for row in call(endpoint + "/" + source)["rows"]),
+            "A failed statement batch left a partial debit or resolved row")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(call, confirm, body=batch) for _ in range(2)]
+        applied, replayed = [job.result() for job in jobs]
+    require(applied == replayed, "Concurrent statement confirmation returned different linked operations")
     opposite = upload(other, statement_pdf([("12:01", 1000, "Внутренний перевод с другого счёта")]))["id"]
     opposite_row = call(endpoint + "/" + opposite)["rows"][0]
     matches = call(endpoint + "/" + source)["rows"][1]["transferMatches"]
@@ -1160,6 +1221,7 @@ def verify_bank_statements(port, context, first, second, qr_account):
     repeated_row = call(endpoint + "/" + repeated)["rows"][0]
     call(endpoint + "/" + repeated + "/confirm", 409, {"rows": [{"rowId": repeated_row["id"], "action": "post"}]})
     print("PASS: real PDF parsing, statement totals, access isolation, preserved identical rows, QR matching and one paired transfer.")
+    print("PASS: failed PDF confirmation batch rolled back, and concurrent replay returned the same operations.")
 
 
 def run_smoke(temporary):
@@ -1251,6 +1313,7 @@ def run_smoke(temporary):
                           "--command", f"SELECT qr IS NULL FROM receipts.drafts WHERE id = '{scan}'", capture=True).stdout.strip()
         require(cleared == "t", "Successful processing must erase raw QR from the server queue")
         print("PASS: verified HTTPS, database-backed readiness, OpenAPI, demo data, DB outage and recovery.")
+        verify_mobile_rate_limit(compose, port, trusted, first)
     except Exception:
         compose("ps", "--all", check=False)
         compose("logs", "--tail", "30", check=False)

@@ -10,6 +10,8 @@ Added a regression test that links a synthetic QR receipt and a parsed PDF state
 
 The receipt, PDF, and reconciliation checks passed locally against Docker Compose over HTTPS with an HTTP retry of the original expense. [macos-15 Simulator run](https://github.com/ArtemTolstykh/financial-manager-public/actions/runs/49105982370)
 
+The Docker Compose HTTPS smoke suite also passed competing family plan edits, an expense submitted during revocation, denied reads and writes after revocation, rollback of a PDF confirmation batch, concurrent PDF confirmation retries, and mobile login throttling. These checks used synthetic accounts and a generated PDF.
+
 ## P6-01 — first expense
 
 The expense form opens first account setup when the server confirms the account list is empty. The created account is selected and saved on the device for offline expense entry. Account creation requires a connection. Budget and category selection remain optional.
