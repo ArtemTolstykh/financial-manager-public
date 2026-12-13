@@ -1,0 +1,55 @@
+name: Build iPhone IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'ios-device-*'
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the arm64 device package
+        working-directory: src/iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodebuild -version
+          xcodegen generate
+          xcodebuild -project FinancialManager.xcodeproj -target FinancialManager \
+            -configuration Release -sdk iphoneos ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CONFIGURATION_BUILD_DIR="$PWD/build/device" build
+
+          app=build/device/FinancialManager.app
+          plist="$app/Info.plist"
+          read_plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+          test "$(read_plist CFBundleIdentifier)" = dev.financialmanager.app
+          test "$(read_plist CFBundleVersion)" = "$GITHUB_RUN_NUMBER"
+          test "$(read_plist CFBundleSupportedPlatforms:0)" = iPhoneOS
+          test "$(read_plist NSAppTransportSecurity:NSAllowsLocalNetworking)" = true
+          test -n "$(read_plist NSCameraUsageDescription)"
+          test -n "$(read_plist NSLocalNetworkUsageDescription)"
+          xcrun lipo "$app/FinancialManager" -verify_arch arm64
+
+          mkdir -p build/package/Payload
+          ditto "$app" build/package/Payload/FinancialManager.app
+          (cd build/package && zip -q -r ../FinancialManager.ipa Payload)
+          unzip -tq build/FinancialManager.ipa
+          echo "Verified iPhoneOS arm64 IPA, version $(read_plist CFBundleShortVersionString) build $(read_plist CFBundleVersion)"
+          shasum -a 256 build/FinancialManager.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FinancialManager-iPhone-unsigned
+          path: src/iOS/build/FinancialManager.ipa
+          if-no-files-found: error
+          retention-days: 7
