@@ -11,15 +11,6 @@ struct IncomeDetails: View {
     @State private var reason = ""
     @State private var loading = false
 
-    private struct Reversal: Encodable {
-        let id = UUID()
-        let kind = "reversal"
-        let bookedOn: String
-        let reversesId: UUID
-        let reason: String
-        let reversalPreview: [ReversalImpact]
-    }
-
     var body: some View {
         Form {
             if let plan = command.incomePlan {
@@ -56,10 +47,7 @@ struct IncomeDetails: View {
                     }
                     TextField("Причина отмены", text: $reason)
                     Button("Подтвердить отмену", role: .destructive) {
-                        let reversal = Reversal(bookedOn: IncomeForm.dateFormat.string(from: Date()),
-                                                reversesId: command.id, reason: reason, reversalPreview: impact)
-                        if ledger.enqueue(reversal, id: reversal.id, amount: command.amountKopecks,
-                                          resource: "operations", title: "Отмена дохода", for: scope) { dismiss() }
+                        if ledger.enqueueReversal(of: command.journalOperation, reason: reason, impact: impact, for: scope) { dismiss() }
                     }
                     .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reason.utf16.count > 240)
                 }

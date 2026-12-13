@@ -34,6 +34,6 @@ BEGIN
 END
 $$;
 
-CREATE INDEX IF NOT EXISTS ledger_history ON ledger.operations (space_id, booked_on DESC, id DESC);
-CREATE INDEX IF NOT EXISTS ledger_debit_history ON ledger.operations (space_id, debit_account_id, booked_on DESC, id DESC);
-CREATE INDEX IF NOT EXISTS ledger_credit_history ON ledger.operations (space_id, credit_account_id, booked_on DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ledger_history_by_time ON ledger.operations (space_id, booked_on DESC, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ledger_debit_history_by_time ON ledger.operations (space_id, debit_account_id, booked_on DESC, created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ledger_credit_history_by_time ON ledger.operations (space_id, credit_account_id, booked_on DESC, created_at DESC, id DESC);

@@ -3,35 +3,22 @@ import SwiftUI
 
 struct FinanceOverview: View {
     @Environment(\.colorScheme) private var scheme
-    let state: OverviewStore.State
+    let overview: PersonalOverview?
+    let syncDelayed: Bool
+    let hasLocalChanges: Bool
     @Binding var preferences: HomePreferences
     let openReceipts: (() -> Void)?
     let scan: () -> Void
     let expense: () -> Void
     let createAccount: () -> Void
     let showOperations: () -> Void
+    let openOperation: ((JournalOperation) -> Void)?
     let retry: () -> Void
 
     var body: some View {
         let colors = FinanceColors(scheme)
         VStack(alignment: .leading, spacing: FinanceLayout.blockSpacing) {
-            switch state {
-            case .idle, .loading:
-                FinanceCard {
-                    ProgressView("Загружаем сводку")
-                        .tint(colors.accent)
-                }
-            case .failed:
-                FinanceCard {
-                    VStack(alignment: .leading, spacing: FinanceLayout.itemSpacing) {
-                        FinanceMessage(title: "Сводка недоступна", icon: "wifi.slash",
-                                       detail: "Проверьте подключение и повторите.", isError: true)
-                        Button("Повторить", action: retry)
-                            .buttonStyle(.bordered)
-                            .frame(minHeight: FinanceLayout.minimumTap)
-                    }
-                }
-            case .loaded(let overview):
+            if let overview {
                 if overview.accountCount == 0 {
                     FinanceCard {
                         VStack(alignment: .leading, spacing: FinanceLayout.itemSpacing) {
@@ -46,6 +33,27 @@ struct FinanceOverview: View {
                 } else {
                     BalanceCard(metric: preferences.metric, amount: preferences.metric.amount(in: overview),
                                 hidesAmounts: $preferences.hidesAmounts)
+                }
+                if syncDelayed || hasLocalChanges {
+                    Text(hasLocalChanges ? "Есть изменения на устройстве. Бюджеты и итоги месяца обновятся после синхронизации." :
+                            "Показаны данные последней синхронизации.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.secondary)
+                }
+            } else if syncDelayed {
+                FinanceCard {
+                    VStack(alignment: .leading, spacing: FinanceLayout.itemSpacing) {
+                        FinanceMessage(title: "Сводка пока недоступна", icon: "wifi.slash",
+                                       detail: "Первую сводку загрузим при подключении к сети.", isError: true)
+                        Button("Повторить", action: retry)
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: FinanceLayout.minimumTap)
+                    }
+                }
+            } else {
+                FinanceCard {
+                    ProgressView("Загружаем сводку")
+                        .tint(colors.accent)
                 }
             }
             quickActions
@@ -62,7 +70,7 @@ struct FinanceOverview: View {
                     .frame(minHeight: FinanceLayout.minimumTap)
                     .accessibilityIdentifier("receipt-inbox")
             }
-        } else if case .loaded(let overview) = state, overview.accountCount > 0 {
+        } else if let overview, overview.accountCount > 0 {
             switch widget {
             case .month:
                 FinanceCard {
@@ -80,7 +88,7 @@ struct FinanceOverview: View {
                 }
             case .recent:
                 JournalList(title: widget.title, operations: overview.operations, showMore: showOperations,
-                            hidesAmounts: preferences.hidesAmounts)
+                            hidesAmounts: preferences.hidesAmounts, openOperation: openOperation)
             case .receipts: EmptyView()
             }
         }
@@ -126,6 +134,7 @@ struct JournalList: View {
     let operations: [JournalOperation]
     var showMore: (() -> Void)?
     var hidesAmounts = false
+    var openOperation: ((JournalOperation) -> Void)?
 
     var body: some View {
         let colors = FinanceColors(scheme)
@@ -152,7 +161,17 @@ struct JournalList: View {
                             if operation.id != operations.first?.id {
                                 Rectangle().fill(colors.border).frame(height: 1)
                             }
-                            OperationRow(operation: operation, hidesAmounts: hidesAmounts)
+                            if let openOperation {
+                                let row = OperationRow(operation: operation, hidesAmounts: hidesAmounts, opensDetails: true)
+                                Button { openOperation(operation) } label: {
+                                    row.contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(row.accessibleLabel)
+                                .accessibilityIdentifier("journal-operation-\(operation.id.uuidString.lowercased())")
+                            } else {
+                                OperationRow(operation: operation, hidesAmounts: hidesAmounts)
+                            }
                         }
                     }
                 }
@@ -206,13 +225,21 @@ private struct OperationRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let operation: JournalOperation
     let hidesAmounts: Bool
+    var opensDetails = false
+
+    private var amountText: String {
+        let amount = RubleAmount.label(Decimal(operation.accountAmount ?? operation.amountKopecks))
+        return (operation.accountAmount ?? 0) > 0 ? "+" + amount : amount
+    }
+
+    var accessibleLabel: String {
+        "\(operation.description), \(operation.bookedOn), \(hidesAmounts ? "Сумма скрыта" : amountText)"
+    }
 
     var body: some View {
         let colors = FinanceColors(scheme)
         let accountAmount = operation.accountAmount
         let incoming = (accountAmount ?? 0) > 0
-        let amount = RubleAmount.label(Decimal(accountAmount ?? operation.amountKopecks))
-        let amountText = incoming ? "+" + amount : amount
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
@@ -227,6 +254,9 @@ private struct OperationRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(operation.description).font(.subheadline.weight(.semibold))
                     Text(operation.bookedOn).font(.caption).foregroundStyle(colors.secondary)
+                    if operation.isReversed == true {
+                        Text("Отменена").font(.caption).foregroundStyle(colors.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -235,10 +265,14 @@ private struct OperationRow: View {
                 .monospacedDigit()
                 .foregroundStyle(incoming ? colors.success : colors.text)
                 .fixedSize()
+            if opensDetails {
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(colors.secondary)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(operation.description), \(operation.bookedOn), \(hidesAmounts ? "Сумма скрыта" : amountText)")
+        .accessibilityLabel(accessibleLabel)
         .accessibilityIdentifier("journal-operation-\(operation.id.uuidString.lowercased())")
     }
 }

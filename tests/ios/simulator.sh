@@ -11,6 +11,7 @@ case "${1:-}" in
     )
     if [ "$1" = --mvp-ui ]; then
       test_selection+=(-only-testing:FinancialManagerUITests/OverviewTests/testFirstExpenseCreatesAccountAndRetriesOfflineWithoutDuplicate)
+      test_selection+=(-only-testing:FinancialManagerUITests/OverviewTests/testOfflineBalanceUpdatesAndExpenseCanBeReversed)
     fi
     ;;
   *) printf 'Unknown Simulator test selection\n' >&2; exit 2 ;;
@@ -111,6 +112,8 @@ empty_code=$(issue_invitation simulator-first-account)
 empty_password=$(openssl rand -hex 16)
 first_expense_code=$(issue_invitation simulator-first-expense)
 first_expense_password=$(openssl rand -hex 16)
+offline_balance_code=$(issue_invitation simulator-offline-balance)
+offline_balance_password=$(openssl rand -hex 16)
 
 FM_OVERVIEW_CODE="$overview_code" FM_OVERVIEW_PASSWORD="$overview_password" FM_TEST_CA="$ca" \
   FM_INCOME_CODE="$income_code" FM_INCOME_PASSWORD="$income_password" \
@@ -121,6 +124,7 @@ FM_OVERVIEW_CODE="$overview_code" FM_OVERVIEW_PASSWORD="$overview_password" FM_T
   FM_PREFERENCES_CODE="$preferences_code" FM_PREFERENCES_PASSWORD="$preferences_password" \
   FM_EMPTY_CODE="$empty_code" FM_EMPTY_PASSWORD="$empty_password" \
   FM_FIRST_EXPENSE_CODE="$first_expense_code" FM_FIRST_EXPENSE_PASSWORD="$first_expense_password" \
+  FM_OFFLINE_BALANCE_CODE="$offline_balance_code" FM_OFFLINE_BALANCE_PASSWORD="$offline_balance_password" \
   FM_BUDGETS_CODE="$budgets_code" FM_BUDGETS_PASSWORD="$budgets_password" python3 - <<'PY'
 import json
 import os
@@ -185,6 +189,10 @@ preferences = activate("FM_PREFERENCES_CODE", "FM_PREFERENCES_PASSWORD")
 activate("FM_EMPTY_CODE", "FM_EMPTY_PASSWORD")
 activate("FM_FIRST_EXPENSE_CODE", "FM_FIRST_EXPENSE_PASSWORD")
 day = datetime.now(timezone(timedelta(hours=3))).date().isoformat()
+offline = activate("FM_OFFLINE_BALANCE_CODE", "FM_OFFLINE_BALANCE_PASSWORD")
+offline_space = api("spaces", token=offline)[0]["id"]
+api(f"spaces/{offline_space}/accounts", {"id": str(uuid.uuid4()), "name": "Offline balance account", "kind": "bank",
+    "openedOn": day, "openingKopecks": 1900000}, offline)
 for token in [personal, preferences]:
     personal_space = api("spaces", token=token)[0]["id"]
     bank_id, cash_id = str(uuid.uuid4()), str(uuid.uuid4())
@@ -291,6 +299,7 @@ TEST_RUNNER_FM_OVERVIEW_PASSWORD="$overview_password" TEST_RUNNER_FM_MOBILE_CODE
   TEST_RUNNER_FM_PERSONAL_PASSWORD="$personal_password" TEST_RUNNER_FM_EMPTY_PASSWORD="$empty_password" \
   TEST_RUNNER_FM_PREFERENCES_PASSWORD="$preferences_password" \
   TEST_RUNNER_FM_FIRST_EXPENSE_PASSWORD="$first_expense_password" \
+  TEST_RUNNER_FM_OFFLINE_BALANCE_PASSWORD="$offline_balance_password" \
   TEST_RUNNER_FM_MOBILE_PASSWORD="$mobile_password" TEST_RUNNER_FM_BUDGETS_PASSWORD="$budgets_password" \
   xcodebuild -project src/iOS/FinancialManager.xcodeproj -scheme FinancialManager \
   -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
@@ -300,6 +309,20 @@ TEST_RUNNER_FM_OVERVIEW_PASSWORD="$overview_password" TEST_RUNNER_FM_MOBILE_CODE
 if [ "${1:-}" = --home-and-statistics ]; then
   exit 0
 fi
+
+offline_balance=$(PGPASSWORD="$password" "$pg_bin/psql" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
+  --host 127.0.0.1 --port 55432 --username financial_manager --dbname postgres --command "
+    SELECT a.balance_kopecks, count(o.id) FILTER (WHERE o.kind = 'expense'),
+           count(o.id) FILTER (WHERE o.kind = 'reversal' AND reversed.kind = 'expense'),
+           bool_and(o.amount_kopecks = 100000) FILTER (WHERE o.kind IN ('expense', 'reversal'))
+    FROM ledger.accounts a JOIN identity.spaces s ON s.id = a.space_id
+    JOIN identity.users u ON u.id = s.owner_id
+    JOIN ledger.operations o ON o.space_id = a.space_id AND a.id IN (o.debit_account_id, o.credit_account_id)
+    LEFT JOIN ledger.operations reversed ON reversed.space_id = o.space_id AND reversed.id = o.reverses_id
+    WHERE u.login = 'simulator-offline-balance'
+    GROUP BY a.balance_kopecks")
+test "$offline_balance" = '1900000|1|1|t'
+printf 'PASS: cached balance, offline expense and reversal synced once and restored the original balance.\n'
 
 first_expense=$(PGPASSWORD="$password" "$pg_bin/psql" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align \
   --host 127.0.0.1 --port 55432 --username financial_manager --dbname postgres --command "

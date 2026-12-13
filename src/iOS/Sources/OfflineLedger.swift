@@ -24,11 +24,28 @@ struct LedgerCommand: Codable {
     let budgetId: UUID?
     let categoryId: UUID?
     var incomePlan: IncomePlan? = nil
+
+    var journalOperation: JournalOperation {
+        JournalOperation(id: id, kind: kind, bookedOn: bookedOn, amountKopecks: amountKopecks, postings: [
+            .init(accountId: toAccountId, amountKopecks: amountKopecks),
+            .init(accountId: fromAccountId, amountKopecks: -amountKopecks)
+        ], incomePlan: incomePlan)
+    }
+}
+
+private struct LedgerReversal: Encodable {
+    let id = UUID()
+    let kind = "reversal"
+    let bookedOn: String
+    let reversesId: UUID
+    let reason: String
+    let reversalPreview: [ReversalImpact]?
 }
 
 private struct QueuedRequest: Codable {
     let resource: String
     let body: Data
+    var preview: JournalOperation? = nil
 }
 
 enum DeliveryStatus: String {
@@ -52,6 +69,7 @@ final class QueuedLedgerOperation {
     var amountKopecks: Int64
     var queuedAt: Date
     var delivery: String
+    var reflectedInOverview: Bool?
 
     init(scope: LedgerScope, id: UUID, amount: Int64, payload: Data, title: String) {
         commandID = id
@@ -70,6 +88,13 @@ final class QueuedLedgerOperation {
     }
 
     var isBudgetCommand: Bool { request.resource != "operations" }
+
+    var journalOperation: JournalOperation? {
+        guard !isBudgetCommand else { return nil }
+        var operation = request.preview ?? (try? JSONDecoder().decode(LedgerCommand.self, from: request.body))?.journalOperation
+        operation?.createdAt = queuedAt.formatted(.iso8601.time(includingFractionalSeconds: true))
+        return operation
+    }
 
     var income: LedgerCommand? {
         guard !isBudgetCommand, let command = try? JSONDecoder().decode(LedgerCommand.self, from: request.body),
@@ -110,6 +135,7 @@ final class OfflineLedger {
     private(set) var accounts: [LedgerAccountChoice] = []
     private(set) var hasLoadedAccounts = false
     private(set) var operations: [QueuedLedgerOperation] = []
+    private(set) var savedOverview: PersonalOverview?
     private(set) var budgetCatalog: BudgetCatalog?
     private(set) var incomeVersions: [IncomeVersion] = []
     private(set) var budgetChanges = 0
@@ -117,6 +143,25 @@ final class OfflineLedger {
     private(set) var syncDelayed = false
     private var workerRunning = false
     private var accountsRevision = 0
+    private var overviewRevision = 0
+
+    private var unreflectedOperations: [JournalOperation] {
+        operations.compactMap { queued in
+            guard queued.reflectedInOverview != true, queued.delivery != DeliveryStatus.conflict.rawValue else { return nil }
+            return queued.journalOperation
+        }
+    }
+
+    var hasUnreflectedOperations: Bool { !unreflectedOperations.isEmpty }
+
+    var overview: PersonalOverview? {
+        guard var snapshot = savedOverview else { return nil }
+        let known = Set(snapshot.operations.map(\.id))
+        let adjustments = unreflectedOperations.filter { !known.contains($0.id) }
+        snapshot.balanceKopecks += adjustments.reduce(0) { $0 + $1.balanceChange }
+        snapshot.operations = Array((snapshot.operations + adjustments).sorted(by: JournalOperation.newestFirst).prefix(5))
+        return snapshot
+    }
 
     init() {
         do {
@@ -134,6 +179,7 @@ final class OfflineLedger {
         accounts = []
         hasLoadedAccounts = false
         operations = []
+        savedOverview = nil
         budgetCatalog = nil
         incomeVersions = []
         message = nil
@@ -145,6 +191,9 @@ final class OfflineLedger {
                 accounts = try JSONDecoder().decode(AccountList.self, from: snapshot.payload).accounts
             }
             try publish(selected, context: context)
+            if let snapshot = try context.fetch(snapshots(for: selected.key + "/overview")).first {
+                savedOverview = try JSONDecoder().decode(PersonalOverview.self, from: snapshot.payload)
+            }
             if let snapshot = try context.fetch(snapshots(for: selected.key + "/budgets")).first {
                 budgetCatalog = try JSONDecoder().decode(BudgetCatalog.self, from: snapshot.payload)
             }
@@ -160,12 +209,39 @@ final class OfflineLedger {
         enqueue(command, id: command.id, amount: command.amountKopecks, resource: "operations", title: title, for: selected)
     }
 
+    func reversalPending(for id: UUID) -> Bool {
+        operations.contains { $0.reversedID == id && $0.delivery == DeliveryStatus.local.rawValue }
+    }
+
+    func isReversed(_ operation: JournalOperation) -> Bool {
+        operation.isReversed == true || operations.contains {
+            $0.reversedID == operation.id && $0.delivery == DeliveryStatus.server.rawValue
+        }
+    }
+
+    func enqueueReversal(of operation: JournalOperation, reason: String, impact: [ReversalImpact]? = nil,
+                         for selected: LedgerScope) -> Bool {
+        guard operation.kind == "expense" || operation.kind == "income",
+              !isReversed(operation), !reversalPending(for: operation.id),
+              !operations.contains(where: { $0.commandID == operation.id && $0.delivery == DeliveryStatus.conflict.rawValue })
+        else { return false }
+        let command = LedgerReversal(bookedOn: IncomeForm.dateFormat.string(from: Date()),
+                                     reversesId: operation.id, reason: reason, reversalPreview: impact)
+        let preview = JournalOperation(id: command.id, kind: command.kind, bookedOn: command.bookedOn,
+                                       amountKopecks: operation.amountKopecks, postings: operation.postings.map {
+                                            .init(accountId: $0.accountId, amountKopecks: -$0.amountKopecks)
+                                       }, reversesId: operation.id)
+        let title = operation.kind == "income" ? "Отмена дохода" : "Отмена расхода"
+        return enqueue(command, id: command.id, amount: operation.amountKopecks, resource: "operations", title: title,
+                       for: selected, preview: preview)
+    }
+
     func enqueue(_ command: some Encodable, id: UUID, amount: Int64 = 0, resource: String, title: String,
-                 for selected: LedgerScope) -> Bool {
+                 for selected: LedgerScope, preview: JournalOperation? = nil) -> Bool {
         guard selected == scope, let context else { return false }
         do {
             let encoder = JSONEncoder()
-            let payload = try encoder.encode(QueuedRequest(resource: resource, body: encoder.encode(command)))
+            let payload = try encoder.encode(QueuedRequest(resource: resource, body: encoder.encode(command), preview: preview))
             if let prior = operations.first(where: { $0.commandID == id }) {
                 guard prior.delivery == DeliveryStatus.conflict.rawValue, prior.income != nil else { return false }
                 prior.payload = payload
@@ -227,6 +303,7 @@ final class OfflineLedger {
         defer { workerRunning = false }
 
         var loadedAccountsRevision: Int?
+        var loadedOverviewRevision: Int?
         var delay = 1
         while scope == selected, session.ledgerScope == selected, !Task.isCancelled {
             do {
@@ -236,6 +313,14 @@ final class OfflineLedger {
                     loadedAccountsRevision = nil
                     try await loadAccounts(selected, revision: revision, session: session, context: context)
                     loadedAccountsRevision = revision
+                }
+                let overviewVersion = overviewRevision
+                if loadedOverviewRevision != overviewVersion || delivered || operations.contains(where: {
+                    $0.delivery == DeliveryStatus.server.rawValue && $0.reflectedInOverview != true
+                }) {
+                    loadedOverviewRevision = nil
+                    try await loadOverview(selected, session: session, context: context)
+                    loadedOverviewRevision = overviewVersion
                 }
                 if scope == selected { syncDelayed = false }
                 delay = 1
@@ -263,6 +348,10 @@ final class OfflineLedger {
         }
     }
 
+    func refreshOverview() {
+        overviewRevision += 1
+    }
+
     private func flush(_ selected: LedgerScope, session: MobileSession, context: ModelContext) async throws -> Bool {
         let key = selected.key
         let pending = DeliveryStatus.local.rawValue
@@ -273,6 +362,9 @@ final class OfflineLedger {
         for operation in try context.fetch(query) {
             try Task.checkCancellation()
             guard session.ledgerScope == selected else { throw CancellationError() }
+            if let target = operation.reversedID, operations.contains(where: { $0.commandID == target && $0.delivery == pending }) {
+                continue
+            }
             let outcome: DeliveryStatus
             do {
                 let request = operation.request
@@ -301,6 +393,18 @@ final class OfflineLedger {
         try saveSnapshot(payload, key: selected.key, context: context)
         accounts = snapshot.accounts
         hasLoadedAccounts = true
+    }
+
+    private func loadOverview(_ selected: LedgerScope, session: MobileSession, context: ModelContext) async throws {
+        // The worker is the sole sender. Commands queued during this request are still unsent.
+        let reflected = operations.filter { $0.delivery == DeliveryStatus.server.rawValue && $0.reflectedInOverview != true }
+        let payload = try await session.ledgerRequest(selected, resource: "overview")
+        let snapshot = try JSONDecoder().decode(PersonalOverview.self, from: payload)
+        try Task.checkCancellation()
+        guard scope == selected, session.ledgerScope == selected else { throw CancellationError() }
+        for operation in reflected { operation.reflectedInOverview = true }
+        try saveSnapshot(payload, key: selected.key + "/overview", context: context)
+        savedOverview = snapshot
     }
 
     private func saveSnapshot(_ payload: Data, key: String, context: ModelContext) throws {

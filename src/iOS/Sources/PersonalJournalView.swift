@@ -3,6 +3,8 @@ import SwiftUI
 struct PersonalJournalView: View {
     let session: MobileSession
     let scope: LedgerScope
+    let ledger: OfflineLedger
+    let openOperation: (JournalOperation) -> Void
     @State private var operations: [JournalOperation] = []
     @State private var nextCursor: String?
     @State private var loaded = false
@@ -12,7 +14,9 @@ struct PersonalJournalView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FinanceLayout.itemSpacing) {
             if loaded {
-                JournalList(title: "Проведённые операции", operations: operations)
+                JournalList(title: "Проведённые операции", operations: operations, openOperation: openOperation)
+            } else if let overview = ledger.overview, !overview.operations.isEmpty {
+                JournalList(title: "Последние операции", operations: overview.operations, openOperation: openOperation)
             }
             if failed {
                 Button("Повторить загрузку операций") { attempt += 1 }
@@ -20,7 +24,7 @@ struct PersonalJournalView: View {
             } else if nextCursor != nil {
                 Button("Показать ещё") { attempt += 1 }
                     .buttonStyle(.bordered)
-            } else if !loaded {
+            } else if !loaded && ledger.overview == nil {
                 ProgressView("Загружаем операции")
             }
         }

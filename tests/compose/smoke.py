@@ -388,8 +388,8 @@ def verify_reconciliation(port, context, first, second):
     require(len(page["operations"]) == 1 and page["nextCursor"], "First page must have a continuation")
     tail = history(limit=1, cursor=page["nextCursor"], **filters)
     require(len(tail["operations"]) == 1 and tail["nextCursor"] is None, "Second page must exhaust both adjustments")
-    require(sorted(page["operations"] + tail["operations"], key=lambda row: row["id"])
-            == sorted([original, positive], key=lambda row: row["id"]), "Filters or cursor lost or duplicated history")
+    require(page["operations"] + tail["operations"] == [positive | {"isReversed": True}, original],
+            "Same-day history must put the newest entry first and preserve both entries across pages")
     require([row["kind"] for row in history()["operations"]] == ["reversal", "adjustment", "adjustment", "opening"],
             "History must include originals, corrections and reversal ordered by date")
     require(history(kind="expense")["operations"] == [], "Corrections must not appear as expenses")

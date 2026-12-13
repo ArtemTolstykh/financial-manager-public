@@ -1,50 +1,11 @@
 import Foundation
-import Observation
-
-@MainActor
-@Observable
-final class OverviewStore {
-    enum State {
-        case idle, loading, loaded(PersonalOverview), failed
-    }
-
-    private var scope: LedgerScope?
-    private var state: State
-    private var request = UUID()
-
-    init(state: State = .idle) {
-        self.state = state
-    }
-
-    func state(for selected: LedgerScope?) -> State {
-        scope == selected ? state : .idle
-    }
-
-    func load(_ selected: LedgerScope, session: MobileSession) async {
-        guard !Task.isCancelled, session.ledgerScope == selected else { return }
-        let current = UUID()
-        request = current
-        state = .loading
-        scope = selected
-        do {
-            let data = try await session.ledgerRequest(selected, resource: "overview")
-            let overview = try JSONDecoder().decode(PersonalOverview.self, from: data)
-            guard !Task.isCancelled, current == request, session.ledgerScope == selected else { return }
-            state = .loaded(overview)
-        } catch {
-            guard !Task.isCancelled, current == request, session.ledgerScope == selected else { return }
-            state = .failed
-        }
-    }
-}
-
-struct PersonalOverview: Decodable {
-    let balanceKopecks: Decimal
+struct PersonalOverview: Codable {
+    var balanceKopecks: Decimal
     let availableToAllocateKopecks: Decimal?
     let accountCount: Int
     let monthIncomeKopecks: Decimal
     let monthExpenseKopecks: Decimal
-    let operations: [JournalOperation]
+    var operations: [JournalOperation]
 }
 
 struct JournalPage: Decodable {
@@ -52,8 +13,8 @@ struct JournalPage: Decodable {
     let nextCursor: String?
 }
 
-struct JournalOperation: Decodable, Identifiable {
-    struct Posting: Decodable {
+struct JournalOperation: Codable, Identifiable {
+    struct Posting: Codable {
         let accountId: UUID?
         let amountKopecks: Int64
     }
@@ -64,6 +25,11 @@ struct JournalOperation: Decodable, Identifiable {
     let amountKopecks: Int64
     let postings: [Posting]
     var familyMovement: String? = nil
+    var createdAt: String? = nil
+    var reversesId: UUID? = nil
+    var isReversed: Bool? = nil
+    var incomePlan: IncomePlan? = nil
+    var reason: String? = nil
 
     var description: String {
         switch kind {
@@ -81,5 +47,23 @@ struct JournalOperation: Decodable, Identifiable {
     var accountAmount: Int64? {
         let entries = postings.filter { $0.accountId != nil }
         return entries.count == 1 ? entries.first?.amountKopecks : nil
+    }
+
+    var balanceChange: Decimal {
+        postings.reduce(0) { $0 + ($1.accountId == nil ? 0 : Decimal($1.amountKopecks)) }
+    }
+
+    private var creationDate: Date {
+        guard let createdAt else { return .distantPast }
+        return (try? Date(createdAt, strategy: .iso8601.time(includingFractionalSeconds: true))) ??
+            (try? Date(createdAt, strategy: .iso8601)) ?? .distantPast
+    }
+
+    static func newestFirst(_ left: Self, _ right: Self) -> Bool {
+        if left.bookedOn != right.bookedOn { return left.bookedOn > right.bookedOn }
+        let leftTime = left.creationDate
+        let rightTime = right.creationDate
+        if leftTime != rightTime { return leftTime > rightTime }
+        return left.id.uuidString > right.id.uuidString
     }
 }
