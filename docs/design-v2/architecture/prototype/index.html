@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Financial Manager · UX 2.0</title>
+<style>
+:root{font:16px/1.42 system-ui,sans-serif;color-scheme:light;--bg:#e7eeea;--paper:#fafbf8;--surface:#fff;--ink:#17241e;--muted:#4e6157;--line:#cbd8cf;--soft:#e2eee6;--accent:#0d6547;--hero:#143e32;--hero-soft:#c2dbcf;--warm:#f6edd8;--warn:#654a13;--danger:#a12c28}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101917;--paper:#18231f;--surface:#22302a;--ink:#eef5ef;--muted:#b3c9bc;--line:#40574b;--soft:#28493a;--accent:#a5e5c4;--hero:#214b3d;--hero-soft:#c8e7d8;--warm:#423921;--warn:#f2d896;--danger:#ffaea8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button{min-height:44px;border:0;border-radius:12px;background:var(--soft);padding:9px 13px;font-weight:650;text-align:start}
+button:disabled{opacity:.55;cursor:default}
+button:not(:disabled):active{transform:translateY(1px)}
+h1,h2,h3,p{margin:0}
+h1,h2{line-height:1.13;letter-spacing:-.045em}
+h1{font-size:clamp(2rem,4vw,3rem)}
+h2{font-size:1.85rem}
+h3{font-size:1.06rem}
+small,.muted{color:var(--muted)}
+.stage{max-width:980px;margin:auto;padding:36px 24px;display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,420px);gap:64px;align-items:start}
+.lab{padding:26px 0;display:grid;gap:22px}
+.lab p{max-width:34ch}
+.lab>section{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:9px}
+.lab .wordmark{font-size:.77rem;letter-spacing:.14em;text-transform:uppercase;font-weight:750;color:var(--accent)}
+.tools,.choices{display:flex;flex-wrap:wrap;gap:7px}
+.tools button{background:var(--surface);border:1px solid var(--line)}
+.tools button[aria-pressed=true],.choices button[aria-pressed=true]{background:var(--soft);color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.phone{background:var(--paper);border:1px solid var(--line);border-radius:34px;box-shadow:0 18px 54px #10221920;overflow:hidden;height:min(850px,calc(100dvh - 60px));min-height:450px;display:flex;flex-direction:column}
+.phone>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px 4px;flex-shrink:0}
+.bare{background:transparent;color:var(--accent);padding-inline:7px}
+.phone>main{flex:1;overflow:auto;min-width:0;padding:16px 20px 20px;scroll-padding-bottom:16px}
+.phone>footer{border-top:1px solid var(--line);padding:6px 12px max(10px,env(safe-area-inset-bottom));background:var(--paper);flex-shrink:0}
+.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.nav button{text-align:center;background:transparent;padding:5px 1px;font-size:.73rem;line-height:1.2;color:var(--muted);overflow-wrap:anywhere}
+.nav b{display:block;font-size:1.18rem;line-height:1.25}
+.nav button[aria-current=page]{color:var(--accent);background:var(--soft)}
+.dock{display:flex;justify-content:flex-end;padding:2px 3px 6px}
+.primary,.dock button{background:var(--accent);color:var(--paper);text-align:center}
+.full{width:100%}
+.stack{display:grid;gap:15px}
+.tight{display:grid;gap:8px}
+.hero{background:var(--hero);color:#fff;border-radius:22px;padding:19px;display:grid;gap:6px}
+.hero small{color:var(--hero-soft)}
+.hero button{color:#fff;background:#ffffff25}
+.amount{font-size:clamp(1.75rem,8vw,2.52rem);font-weight:725;letter-spacing:-.065em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.eyebrow{font-size:.81rem;color:var(--muted);font-weight:650}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.row>:first-child{min-width:0;overflow-wrap:anywhere}
+.row strong:last-child{font-variant-numeric:tabular-nums}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick button{text-align:center}
+.list{border-block:1px solid var(--line)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;width:100%;border-radius:0;padding:10px 0;color:var(--ink)}
+.list>.item+.item{border-top:1px solid var(--line)}
+.item>span:first-child{text-align:start;min-width:0}
+.item small{display:block;font-weight:450}
+.item>span:last-child:not(:first-child){text-align:end}
+.attention{display:grid;gap:3px;width:100%;background:var(--warm);color:var(--warn)}
+.attention small{color:inherit;font-weight:500}
+.notice{padding:11px 13px;background:var(--soft);border-radius:13px;font-size:.9rem}
+.warning{background:var(--warm);color:var(--warn)}
+.danger{color:var(--danger);background:transparent;border:1px solid var(--line)}
+.line{height:1px;background:var(--line)}
+label.field{display:grid;gap:5px;font-weight:600}
+input,select{min-height:44px;min-width:0;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 11px}
+.money{font-size:1.55rem;font-weight:700}
+summary{line-height:44px;color:var(--accent);cursor:pointer}
+.progress{width:100%;height:8px;accent-color:var(--accent)}
+.footer-note{font-size:.82rem;color:var(--muted);text-align:center;padding:0 4px 4px}
+.skip{position:absolute;left:8px;top:-60px;z-index:1;background:var(--surface);color:var(--ink);padding:8px}
+.skip:focus{top:8px}
+@media(max-width:710px){.stage{display:flex;flex-direction:column;gap:0;align-items:stretch;padding:0;max-width:440px}.lab{order:2;padding:20px;gap:14px}.lab h1{font-size:1.55rem}.phone{height:min(820px,100dvh);min-height:380px;border-radius:0;border:0}.lab .wordmark{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}button:not(:disabled):active{transform:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#screen">К прототипу</a>
+<div class="stage">
+  <aside class="lab" aria-label="Управление прототипом">
+    <div class="tight">
+      <p class="wordmark">Financial Manager</p>
+      <h1>UX Architecture 2.0</h1>
+      <p class="muted">Интерактивный прототип. Все суммы вымышлены, действия моделируются в браузере.</p>
+    </div>
+    <section>
+      <h3>Сравнить Главную</h3>
+      <div class="tools" id="variants"></div>
+      <p class="muted" id="variant-caption"></p>
+    </section>
+    <section>
+      <h3>Проверить сценарий</h3>
+      <div class="tools">
+        <button data-go="home" data-set-scope="personal">Личная Главная</button>
+        <button data-go="home" data-set-scope="family">Семейная Главная</button>
+        <button data-go="receipt" data-set-scope="personal">Готовый чек</button>
+        <button data-go="mixed" data-set-scope="personal">Смешанная покупка</button>
+      </div>
+      <div class="tools">
+        <button id="network" data-command="network" aria-pressed="false">Режим без сети</button>
+        <button data-command="reload">Перезапуск</button>
+        <button data-command="conflict">Конфликт расхода</button>
+        <button data-command="theme">Сменить тему</button>
+        <button data-command="reset">Сбросить пример</button>
+      </div>
+    </section>
+  </aside>
+  <article class="phone" aria-label="Прототип приложения">
+    <header id="head"></header>
+    <main id="screen" tabindex="-1"></main>
+    <footer id="bottom"></footer>
+  </article>
+</div>
+<script>
+const fresh = () => ({
+  scope:'personal', variant:'a', offline:false, dark:false, hidden:{personal:false,family:false},
+  transactions:[], receipt:'ready', parts:['',''], paid:'bank', match:null, posted:null, message:'',
+  familyMovement:0, goalAllocated:false
+});
+const storage = 'financial-manager-design-v2-example';
+function restored() {
+  try { return JSON.parse(sessionStorage.getItem(storage)) || fresh(); }
+  catch { return fresh(); }
+}
+let state = restored();
+let route = 'home';
+let history = [];
+let origin = state.scope;
+let filter = 'all';
+let amountDraft = '';
+let error = '';
+let entry = null;
+const screen = document.querySelector('#screen');
+const head = document.querySelector('#head');
+const bottom = document.querySelector('#bottom');
+const personal = () => state.scope === 'personal';
+const spaceName = () => personal() ? 'Личное' : 'Дом';
+const tabs = {home:['⌂','Главная'],journal:['≡','Операции'],budgets:['▤','Бюджеты'],analytics:['▥','Аналитика']};
+const variants = {
+  a:['A · Главная и внимание','Баланс, быстрые действия и одна задача, которую можно завершить.'],
+  b:['B · Сначала лента','Первой открывается лента событий. Баланс и короткие действия остаются над ней.'],
+  c:['C · Сначала счета','На экране сначала счета и их контекст. Для ручной операции нужно открыть счёт. QR остаётся быстрым.']
+};
+const format = (kopecks) => new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(kopecks/100)+'₽';
+const safe = (value) => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const cash = (value) => state.hidden[state.scope] && route === 'home' ? '••••' : format(value);
+const local = () => state.transactions.filter(t=>t.status==='local');
+const balance = () => 1900000 + state.transactions.filter(t=>t.status!=='conflict').reduce((n,t)=>n+t.delta,0);
+const verified = () => 1900000 + state.transactions.filter(t=>t.status==='posted').reduce((n,t)=>n+t.delta,0);
+const householdBalance = () => 4280000+state.familyMovement-(state.posted?.paid==='bank'&&state.posted.newDebit?100000:0);
+const save = () => { try { sessionStorage.setItem(storage, JSON.stringify(state)); } catch {} };
+const goButton = (text,target,classes='') => `<button class="${classes}" data-go="${target}">${text}</button>`;
+const action = (text,command,classes='') => `<button class="${classes}" data-command="${command}">${text}</button>`;
+const title = (name,context='') => `<div class="tight">${context?`<p class="eyebrow">${context}</p>`:''}<h2 tabindex="-1">${name}</h2></div>`;
+const row = (label,value) => `<div class="row"><span>${label}</span><strong>${value}</strong></div>`;
+const link = (label,sub,value,target) => `<button class="item" data-go="${target}"><span>${label}${sub?`<small>${sub}</small>`:''}</span><span>${value || '›'}</span></button>`;
+const banner = (message,type='') => message ? `<p role="status" class="notice ${type}">${safe(message)}</p>` : '';
+const pinned = (html,note='') => `${note?`<p class="footer-note">${note}</p>`:''}${html}`;
+function go(next, root=false) {
+  if (root) history = []; else history.push(route);
+  if (['add','expense','income','transfer','scan'].includes(next) && !['add','accounts'].includes(route)) origin = state.scope;
+  if (['expense','income','transfer'].includes(next) && !['add','accounts'].includes(route)) amountDraft = '';
+  error = '';
+  route = next;
+  render(true);
+}
+function openOperation(index) {
+  entry = index;
+  go('operation');
+}
+function render(focus=false) {
+  document.documentElement.dataset.theme = state.dark?'dark':'light';
+  document.querySelector('#variants').innerHTML = Object.entries(variants).map(([id,[label]])=>`<button data-variant="${id}" aria-pressed="${id===state.variant}">${label}</button>`).join('');
+  document.querySelector('#variant-caption').textContent = variants[state.variant][1];
+  document.querySelector('#network').ariaPressed = state.offline ? 'true' : 'false';
+  document.querySelector('#network').textContent = state.offline ? 'Сеть отключена' : 'Режим без сети';
+  head.innerHTML = tabs[route] ? `<button class="bare" data-go="spaces" aria-label="Сменить пространство, сейчас ${spaceName()}">${spaceName()} ⌄</button>${goButton('Настройки','settings','bare')}` :
+    `<button class="bare" data-command="back">‹ Назад</button><small>${route==='mixed'?'Дом':spaceName()}</small>`;
+  const views = {home, journal, budgets, analytics, spaces, add, expense:form, income:form, transfer:form, scan, receipt, mixed, operation, undo, accounts, attention, settings, sources, familyPlan};
+  screen.innerHTML = `<div class="stack">${views[route]()}</div>`;
+  if (tabs[route]) {
+    bottom.hidden = false;
+    bottom.innerHTML = `<div class="dock">${goButton('＋ Добавить','add')}</div><nav class="nav" aria-label="Разделы">${Object.entries(tabs).map(([id,[glyph,label]])=>`<button data-tab="${id}" ${route===id?'aria-current="page"':''}><b aria-hidden="true">${glyph}</b>${label}</button>`).join('')}</nav>`;
+  } else {
+    const controls = footer();
+    bottom.hidden = !controls;
+    bottom.innerHTML = controls;
+  }
+  if (focus) {
+    screen.scrollTop = 0;
+    const target = ['expense','income','transfer'].includes(route) ? document.querySelector('#amount') : screen.querySelector('h2');
+    target?.focus({preventScroll:true});
+  }
+  save();
+}
+function hero() {
+  const label = personal()?'Личный баланс':'Общий банковский счёт';
+  const value = personal()?balance():householdBalance();
+  return `<section class="hero"><div class="row"><small>${label}</small><button data-command="hide" aria-label="${state.hidden[state.scope]?'Показать':'Скрыть'} суммы на этой Главной">${state.hidden[state.scope]?'Показать суммы':'Скрыть суммы'}</button></div>
+    <p class="amount">${state.hidden[state.scope]?'Сумма скрыта':cash(value)}</p>
+    <small>${state.offline?'Сохранено в примере · 10:20':local().length&&personal()?'С учётом ожидающих операций':'Подтверждено · сегодня, 10:20'}</small>
+    ${local().length&&personal()?`<small>Подтверждённый баланс ${cash(verified())}</small>`:''}</section>`;
+}
+function task() {
+  if (personal() && state.transactions.some(t=>t.status==='conflict')) return `<button class="attention" data-go="attention">Проверить расход<small>Счёт недоступен для этой записи</small></button>`;
+  if (personal() && state.receipt==='ready') return `<button class="attention" data-go="receipt">Подтвердить чек<small>Лавка у дома · ${cash(100000)}</small></button>`;
+  if (personal() && state.receipt==='waiting') return `<button class="attention" data-go="receipt">QR сохранён<small>Ожидает отправки</small></button>`;
+  if (!personal()) return `<button class="attention" data-go="familyPlan">План взносов за декабрь<small>Выполнено 3 из 4 частей плана</small></button>`;
+  return '';
+}
+function latest() {
+  const data = personal() ? state.transactions.filter(t=>!t.receipt&&(filter==='all'||filter===t.type)) : [];
+  const labels = {local:'Ожидает синхронизации',posted:'Учтено',conflict:'Нужно проверить'};
+  const custom = data.slice().reverse().map(t=>`<button class="item" data-entry="${state.transactions.indexOf(t)}"><span>${t.name}<small>${labels[t.status]}</small></span><span>${cash(t.delta)}</span></button>`).join('');
+  const base = personal()?link('Книжный','Сегодня, 09:40',cash(-64000),'sample-operation'):
+    link('Продукты','Аня · сегодня',cash(-176000),'sample-operation');
+  const posted = state.posted && (personal()?state.posted.paid==='personal':true) && filter==='all'
+    ? link('Лавка у дома','Связано с чеком',cash(!personal()&&state.posted.paid==='personal'?-state.posted.family:-100000),'receipt'):'';
+  return `<div class="list">${custom}${posted}${filter==='all'||filter==='expense'?base:''}</div>`;
+}
+function home() {
+  const shortcuts = `<div class="quick">${goButton(personal()?'Расход':'Записать расход','expense')}${goButton('Сканировать чек','scan')}</div>`;
+  const accountsLink = link(personal()?'Счета':'Семейный счёт',personal()?'Основной · Наличные':'Место хранения денег','','accounts');
+  const recent = `<h3>Последние операции</h3>${latest()}${goButton('Весь журнал','journal','bare')}`;
+  const top = title('Главная',personal()?'Личное пространство':'Семейное пространство · Дом');
+  const renderVariant = {
+    a: () => hero()+shortcuts+task()+accountsLink+recent,
+    b: () => `<div class="row"><span>${personal()?'Личный баланс':'Общий счёт'}</span><strong>${cash(personal()?balance():householdBalance())}</strong></div>`+shortcuts+task()+recent+accountsLink,
+    c: () => hero()+accountsLink+goButton('Сканировать чек','scan')+task()+recent
+  };
+  return top+banner(state.message)+renderVariant[state.variant]();
+}
+function journal() {
+  return title('Операции',spaceName())+`<div class="choices"><button data-filter="all" aria-pressed="${filter==='all'}">Все</button><button data-filter="expense" aria-pressed="${filter==='expense'}">Расходы</button><button data-filter="income" aria-pressed="${filter==='income'}">Доходы</button></div><h3>Сегодня</h3>`+
+    latest()+link('На проверке','Чеки и конфликты','','attention')+link('Источники','Почта и выписки','','sources');
+}
+function budgets() {
+  return title('Бюджеты',spaceName()+' · Декабрь')+`<section class="hero"><small>Свободно для выделения</small><p class="amount">${format(state.goalAllocated?850000:900000)}</p><small>Подтверждено · сегодня, 10:20</small></section>
+    <section class="tight"><h3>Продукты</h3>${row('Осталось',format(state.goalAllocated?395000:345000))}<progress class="progress" value="65" max="100" aria-label="Использовано 65 процентов"></progress>${action('Выделить 500,00₽','allocate','bare')}</section>
+    <div class="line"></div><section class="tight"><h3>Дом</h3>${row('Осталось',format(620000))}</section>`+
+    (personal()?link('Распределение доходов','Шаблоны и предварительный расчёт','','income'):link('Взносы','План и закрытие месяца','','familyPlan'));
+}
+function analytics() {
+  return title('Аналитика','Декабрь · '+spaceName())+row('Доходы',format(2880000))+row('Расходы с учётом возвратов',format(1240000))+
+    link('Продукты','Операции за период',format(680000),'journal');
+}
+function spaces() {
+  return title('Пространства')+`<div class="list"><button class="item" data-space="personal"><span>Личное<small>Ваши счета и покупки</small></span><span>${personal()?'✓':'›'}</span></button>
+    <button class="item" data-space="family"><span>Дом<small>Семейное · общий банковский счёт</small></span><span>${personal()?'›':'✓'}</span></button></div>`;
+}
+function add() {
+  return title('Добавить',spaceName())+`<div class="list">${link('Расход','Записать трату','','expense')}${link('Доход','Учесть поступление','','income')}${link('Перевод','Записать выполненный перевод','','transfer')}${link('Сканировать чек','Захватить QR','','scan')}</div>`;
+}
+const formLabels = {expense:'Расход',income:'Доход',transfer:'Перевод'};
+function form() {
+  const account = origin==='personal'?'Основной':'Общий счёт · Дом';
+  return title(formLabels[route],origin==='personal'?'Личное':'Семейное · Дом')+
+    `<label class="field">Сумма в рублях<input id="amount" class="money" inputmode="decimal" placeholder="0,00" value="${safe(amountDraft)}" aria-describedby="form-error"></label>
+    <p id="form-error" class="muted" role="status">${safe(error)}</p>
+    ${row(route==='income'?'На счёт':'Счёт',account)}${route==='transfer'?row('Куда',origin==='personal'?'Наличные':'Дополнительный счёт · Дом'):''}
+    ${route==='income'?'<label class="field">Распределение<select><option>Без распределения</option><option>Показать сценарий</option></select></label>':''}
+    <details><summary>Подробнее · сегодня</summary><label class="field">Категория<select><option>Без категории</option><option>Продукты</option></select></label></details>`+
+    banner(state.offline?(origin==='personal'?'Здесь можно сохранить запись без сети.':'Изменения общего счёта выполняются после восстановления связи.'):'');
+}
+function scan() {
+  return title('Сканировать чек',spaceName())+`<div class="hero"><small>Область QR</small><p class="amount" aria-hidden="true">⌗</p><p>Наведите камеру на код</p></div>`+
+    banner('Камера в прототипе заменена кнопкой тестового чтения.')+
+    action('Считать тестовый QR','scan','primary full')+goButton('Открыть чеки','attention','bare');
+}
+function receipt() {
+  const posted = state.receipt==='posted';
+  return title('Лавка у дома','Чек · сегодня, 10:10')+
+    `<p class="amount">${format(100000)}</p>`+banner(posted?(state.posted?.newDebit?'Учтено · записана покупка':'Учтено · связано с операцией'):state.receipt==='ready'?'Готов к подтверждению':'QR сохранён на устройстве. Состав появится после отправки.')+
+    (state.receipt==='waiting'?'':`<div class="list">${row('Продукты',format(70000))}${row('Напиток × 2',format(30000))}</div>`)+
+    (posted?goButton('Открыть журнал','journal','bare'):state.receipt==='ready'?`<section class="tight">${row('Оплата','Основной · Личное')}<p class="muted">Пример без найденного списания.</p></section>${goButton('Распределить с семьёй','mixed')}`:goButton('Вернуться к списку','attention','bare'));
+}
+function mixed() {
+  const familyUnits = state.parts.filter(p=>p==='family').length;
+  const familyTotal = 70000+15000*familyUnits;
+  const personalTotal = 100000-familyTotal;
+  const remaining = state.parts.filter(p=>!p).length;
+  return title('Смешанная покупка','Лавка у дома · Дом')+
+    `<p class="amount">${format(100000)}</p>`+
+    `<section class="tight"><h3>Кто и чем оплатил</h3><div class="choices"><button data-paid="bank" aria-pressed="${state.paid==='bank'}">Общая карта</button><button data-paid="personal" aria-pressed="${state.paid==='personal'}">Личная карта</button></div>${row('Плательщик','Аня')}${row('Счёт оплаты',state.paid==='bank'?'Общий · Дом':'Основной · Аня')}</section>`+
+    `<section class="tight"><h3>Оплата в журнале</h3><label class="field">Как учесть оплату<select id="match"><option value="">Выберите действие</option><option value="link" ${state.match==='link'?'selected':''}>Связать со списанием на 1 000,00₽</option><option value="new" ${state.match==='new'?'selected':''}>Записать отдельную покупку</option></select></label></section>`+
+    `<section class="tight"><h3>Кому покупки</h3>${row('Продукты',format(70000))}<small>Семья · по ранее выбранному правилу</small>
+      <p><strong>Напиток × 2</strong> · ${format(30000)}</p>
+      ${state.parts.map((p,i)=>`<label class="field">Единица ${i+1}<select data-part="${i}">${Object.entries({'':'Выберите получателя',family:'Семья',me:'Аня',partner:'Илья'}).map(([key,label])=>`<option value="${key}" ${key===p?'selected':''}>${label}</option>`).join('')}</select></label>`).join('')}
+      ${remaining?action('Оставшееся — семье','assign','bare'):''}</section>`+
+    `<section class="tight"><h3>Что изменится</h3>${row('Оплата',state.match==='link'?'Связь · без нового списания':state.match==='new'?format(100000):'Выберите способ учёта')}
+      ${remaining?banner('Распределите оставшиеся позиции.','warning'):row('Общая часть',format(familyTotal))}
+      ${remaining?'':row(state.paid==='bank'?'Вернуть на общий счёт':'Возместить с общего счёта',format(state.paid==='bank'?personalTotal:familyTotal))}
+      <small>${state.paid==='bank'?'Семье виден состав и распределение общей оплаты.':'Семье будут видны общие позиции и сумма возмещения. Личные позиции и остатки закрыты.'}</small></section>`+
+    banner(state.offline?'Черновик можно оставить здесь. Для подтверждения нужна связь.':'');
+}
+function operation() {
+  const t = state.transactions[entry];
+  if (!t) return title('Книжный','Операция · пример')+row('Расход',format(64000))+banner('Учтено · Основной');
+  const undone = state.transactions.some(o=>o.reverses===entry&&o.status!=='conflict');
+  return title(t.name,'Личное · Основной')+row('Сумма',format(t.delta))+
+    banner(t.status==='local'?'Ожидает синхронизации':t.status==='conflict'?'Нужно проверить: счёт недоступен.':'Учтено')+
+    (undone?banner('Есть связанная отмена'):t.type==='expense'&&t.status!=='conflict'?goButton('Отменить операцию','undo','danger'):'')+
+    (t.status==='conflict'?action('Вернуться к сумме','repair'):'');
+}
+function undo() {
+  const t = state.transactions[entry];
+  return title('Отменить расход','Личное · Основной')+row('Вернётся на счёт',format(-t.delta))+
+    banner('Исходная запись останется в журнале вместе с отдельной отменой.');
+}
+function accounts() {
+  return title(personal()?'Счета':'Семейный счёт',spaceName())+
+    `<div class="list">${link(personal()?'Основной':'Общий · Дом',personal()?'Банковский счёт':'Общий банковский счёт',format(personal()?balance():householdBalance()),'expense')}
+    ${personal()?link('Наличные','Счёт для переводов',format(0),'transfer'):''}</div>`+
+    goButton('Открыть операции','journal','bare');
+}
+function attention() {
+  const needed = state.transactions.findIndex(t=>t.status==='conflict');
+  return title('На проверке',spaceName())+
+    (needed>=0?`<button class="attention" data-entry="${needed}">Расход · нужно проверить<small>Счёт недоступен</small></button>`:'')+
+    link('Лавка у дома',state.receipt==='ready'?'Готов к подтверждению':state.receipt==='posted'?'Учтён':'Ожидает состав',format(100000),'receipt')+
+    goButton('Сканировать чек','scan');
+}
+function settings() {
+  return title('Настройки',spaceName())+link('Источники','Почта и выписки','','sources')+action('Сменить тему','theme','bare')+
+    banner('В прототипе настройки применяются только к этому примеру.');
+}
+function sources() {
+  return title('Источники')+`<div class="tight">${row('Почта · Чеки','Обновлено в 10:20')}${row('Выписка','Одна строка на проверке')}</div>`+
+    goButton('Открыть очередь проверки','attention');
+}
+function familyPlan() {
+  return title('План взносов','Дом · Декабрь')+row('Внесено',format(3000000))+row('План',format(4000000))+
+    `<progress class="progress" value="75" max="100" aria-label="Выполнено 75 процентов"></progress>`+goButton('Вернуться к семейной Главной','home','bare');
+}
+function footer() {
+  if (['expense','income','transfer'].includes(route)) return pinned(action(route==='expense'?'Сохранить расход':route==='income'?'Сохранить доход':'Записать перевод','save','primary full'));
+  if (route==='undo') return pinned(action('Подтвердить отмену','undo','primary full'));
+  if (route==='receipt' && state.receipt==='ready') return pinned(`<button class="primary full" data-command="post-receipt" ${state.offline?'disabled':''}>Учесть покупку · ${format(100000)}</button>`,'Основной · Личное');
+  if (route==='mixed') {
+    const blocked = state.offline||!state.match||state.parts.some(p=>!p)||state.receipt==='posted';
+    const shared = 70000+15000*state.parts.filter(p=>p==='family').length;
+    const visibility = state.paid==='bank'?'Семье виден весь состав':'Семье видны только общие позиции';
+    const settlement = state.paid==='bank'
+      ? `К возврату на общий счёт ${format(100000-shared)}`
+      : `Возмещение из общего счёта ${format(shared)}`;
+    const note = state.receipt==='posted'?'Покупка уже учтена':state.offline?'Ожидает связи':state.parts.some(p=>!p)?'Укажите получателей оставшихся позиций':!state.match?'Выберите способ учёта оплаты':`${settlement}<br>${visibility}`;
+    return pinned(`<button class="primary full" data-command="post-mixed" ${blocked?'disabled':''}>${state.match==='link'?'Связать со списанием':'Подтвердить покупку'}</button>`,note);
+  }
+  return '';
+}
+function moneyInput() {
+  const parts = amountDraft.trim().replace(/\s/g,'').replace(',','.').match(/^(\d{1,8})(?:\.(\d{1,2}))?$/);
+  if (!parts) return null;
+  const value = Number(parts[1])*100+Number((parts[2]||'').padEnd(2,'0'));
+  return value>0?value:null;
+}
+function sync() {
+  local().forEach(t=>{ t.status='posted'; });
+  if (state.receipt==='waiting') state.receipt='ready';
+}
+function commitMixed() {
+  if (state.offline||state.receipt==='posted'||!state.match||state.parts.some(p=>!p)) return;
+  const family = 70000+15000*state.parts.filter(p=>p==='family').length;
+  state.posted = {paid:state.paid, family, newDebit:state.match==='new'};
+  if (state.match==='new' && state.paid==='personal') {
+    state.transactions.push({name:'Лавка у дома', type:'expense',delta:-100000,status:'posted',receipt:true});
+  }
+  state.receipt='posted';
+  state.message=state.match==='link'?'Чек связан с существующим списанием.':'Покупка учтена.';
+  go('receipt',true);
+}
+function command(id) {
+  if (id==='back') { route=history.pop()||'home'; error=''; render(true); return; }
+  if (id==='network') { state.offline=!state.offline; if (!state.offline) sync(); render(); return; }
+  if (id==='reload') { save(); state=restored(); amountDraft=''; go('home',true); return; }
+  if (id==='theme') { state.dark=!state.dark; render(); return; }
+  if (id==='reset') { state=fresh(); amountDraft=''; filter='all'; entry=null; go('home',true); return; }
+  if (id==='hide') { state.hidden[state.scope]=!state.hidden[state.scope]; render(); return; }
+  if (id==='conflict') {
+    const index=state.transactions.findLastIndex(t=>t.type==='expense'&&t.status==='local');
+    if(index>=0){state.transactions[index].status='conflict';state.transactions.filter(t=>t.reverses===index&&t.status==='local').forEach(t=>{t.status='conflict';});openOperation(index);}
+    else {state.message='Отключите сеть и сохраните расход, чтобы открыть пример конфликта.';go('home',true);}
+    return;
+  }
+  if (id==='save') {
+    const value=moneyInput();
+    if (!value || (origin==='family' && state.offline)) {
+      error=value?'Подключитесь к сети, чтобы записать семейное движение.':'Укажите положительную сумму с точностью до копейки.';
+      document.querySelector('#form-error').textContent=error;
+      document.querySelector('#amount').focus();
+      return;
+    }
+    const delta=route==='transfer'?0:route==='expense'?-value:value;
+    if(origin==='personal') state.transactions.push({name:formLabels[route],type:route,delta,status:state.offline?'local':'posted'});
+    else state.familyMovement+=delta;
+    state.message=state.offline?'Запись сохранена на устройстве.':'Запись учтена.';
+    amountDraft='';
+    go('home',true);
+    return;
+  }
+  if (id==='repair') { amountDraft=String(-state.transactions[entry].delta/100);origin='personal';history.push(route); route='expense';render(true);return; }
+  if (id==='undo') {
+    const t=state.transactions[entry];
+    if(t?.status!=='conflict'&&!state.transactions.some(o=>o.reverses===entry&&o.status!=='conflict')) {
+      state.transactions.push({name:'Отмена расхода',type:'reversal',delta:-t.delta,reverses:entry,status:state.offline||t.status==='local'?'local':'posted'});
+      state.message='Отмена сохранена.';
+    }
+    go('home',true);
+    return;
+  }
+  if(id==='scan'){ if(state.receipt!=='posted') state.receipt=state.offline?'waiting':'ready'; go('receipt');return; }
+  if(id==='assign'){state.parts=state.parts.map(p=>p||'family'); render();return;}
+  if(id==='post-mixed'){ commitMixed();return; }
+  if(id==='post-receipt'&&!state.offline&&state.receipt==='ready'){
+    state.posted={paid:'personal',family:0,newDebit:true};state.transactions.push({name:'Лавка у дома',type:'expense',delta:-100000,status:'posted',receipt:true});
+    state.receipt='posted';render();return;
+  }
+  if(id==='allocate'){state.goalAllocated=true;render();}
+}
+document.addEventListener('click', event=>{
+  const b=event.target.closest('button');
+  if(!b||b.disabled)return;
+  const d=b.dataset;
+  if(d.command){command(d.command);return;}
+  if(d.variant){state.variant=d.variant;filter='all';go('home',true);return;}
+  if(d.space){state.scope=d.space;filter='all';state.message='';const previous=history.pop();go(tabs[previous]?previous:'home',true);return;}
+  if(d.paid){state.paid=d.paid;state.match=null;render();return;}
+  if(d.filter){filter=d.filter;render();return;}
+  if(d.entry!==undefined){openOperation(Number(d.entry));return;}
+  if(d.setScope){state.scope=d.setScope;state.message='';}
+  if(d.tab){filter='all';go(d.tab,true);return;}
+  if(d.go==='sample-operation'){entry=null;go('operation');return;}
+  if(d.go) go(d.go,!!d.setScope);
+});
+document.addEventListener('input',event=>{if(event.target.id==='amount') amountDraft=event.target.value;});
+document.addEventListener('change',event=>{
+  const field=event.target;
+  if(field.id==='match'){state.match=field.value||null;render();document.querySelector('#match')?.focus();}
+  if(field.dataset.part!==undefined){state.parts[Number(field.dataset.part)]=field.value;render();document.querySelector(`[data-part="${field.dataset.part}"]`)?.focus();}
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!tabs[route]) command('back');
+  if(event.key==='Enter'&&event.target.id==='amount'){event.preventDefault();command('save');}
+});
+render();
+</script>
+</body>
+</html>
